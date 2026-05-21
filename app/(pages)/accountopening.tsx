@@ -1,14 +1,9 @@
+import { google } from "@/constants";
 import { FontAwesome, Ionicons } from "@expo/vector-icons";
 import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useState } from "react";
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View
-} from "react-native";
+import { Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function AccountOpeningScreen() {
@@ -25,279 +20,170 @@ export default function AccountOpeningScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View className="flex-1 bg-white">
       <Stack.Screen options={{ headerShown: false }} />
       <StatusBar style="light" />
 
-      {/* Green Header */}
-      <View style={styles.header}>
-        <SafeAreaView edges={["top"]} style={styles.headerSafeArea}>
-          <View style={styles.headerRow}>
-            <TouchableOpacity onPress={handleBack} style={styles.backBtn} activeOpacity={0.7}>
+      <View className="bg-emerald-500">
+        <SafeAreaView edges={["top"]} className="pb-3 pt-3">
+          <View className="flex-row items-center justify-between px-2 h-12">
+            <TouchableOpacity
+              onPress={handleBack}
+              className="w-10 h-10 justify-center items-center"
+              activeOpacity={0.7}
+            >
               <Ionicons name="chevron-back" size={24} color="#fff" />
             </TouchableOpacity>
-            <Text style={styles.headerTitle}>Energo</Text>
-            <View style={{ width: 40 }} />
+            <Text className="text-white text-[22px] font-geist-bold">
+              Energo
+            </Text>
+            <View className="w-10" />
           </View>
         </SafeAreaView>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Welcome Section */}
-        <Text style={styles.hiText}>Hi</Text>
-        <Text style={styles.subTitle}>Join Energo with your social account</Text>
+      <ScrollView className="px-6 pb-10" showsVerticalScrollIndicator={false}>
+        <Text className="text-[26px] font-geist font-medium text-slate-800 mt-8 text-center">
+          Hi
+        </Text>
+        <Text className="text-[18px] font-geist font-light text-slate-500 mt-2 text-center">
+          Join Energo with your social account
+        </Text>
 
-        {/* Social Buttons */}
-        <View style={styles.socialGroup}>
+        <View className="w-full mt-7">
           <TouchableOpacity
-            style={styles.socialBtn}
+            style={{
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: 1 },
+              shadowOpacity: 0.05,
+              shadowRadius: 2,
+              elevation: 1
+            }}
+            className="flex-row gap-4 items-center px-4 bg-[#e6f9e7] h-[52px] rounded-[12px] my-1.5 border border-slate-200"
             onPress={() => handleSocialSignIn("Google")}
             activeOpacity={0.8}
           >
-            <FontAwesome name="google" size={20} color="#DB4437" style={styles.socialIcon} />
-            <Text style={styles.socialBtnText}>Sign-in with Google</Text>
+            <Image source={google} style={{ width: 20, height: 20 }} alt="" />
+            <Text className="text-base font-geist-medium text-slate-800">
+              Sign-in with Google
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.socialBtn}
+            style={{
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: 1 },
+              shadowOpacity: 0.05,
+              shadowRadius: 2,
+              elevation: 1
+            }}
+            className="flex-row items-center px-4 bg-[#e6f9e7] h-[52px] rounded-[12px] my-1.5 border border-slate-200"
             onPress={() => handleSocialSignIn("Facebook")}
             activeOpacity={0.8}
           >
-            <FontAwesome name="facebook" size={20} color="#4267B2" style={styles.socialIcon} />
-            <Text style={styles.socialBtnText}>Sign-in with Facebook</Text>
+            <FontAwesome
+              name="facebook"
+              size={20}
+              color="#4267B2"
+              className="mr-3"
+            />
+            <Text className="text-base font-geist-medium text-slate-800">
+              Sign-in with Facebook
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.socialBtn}
+            style={{
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: 1 },
+              shadowOpacity: 0.05,
+              shadowRadius: 2,
+              elevation: 1
+            }}
+            className="flex-row items-center px-4 bg-[#e6f9e7] h-[52px] rounded-[12px] my-1.5 border border-slate-200"
             onPress={() => handleSocialSignIn("Apple")}
             activeOpacity={0.8}
           >
-            <FontAwesome name="apple" size={20} color="black" style={styles.socialIcon} />
-            <Text style={styles.socialBtnText}>Sign-in with Apple</Text>
+            <FontAwesome
+              name="apple"
+              size={20}
+              color="black"
+              className="mr-3"
+            />
+            <Text className="text-base font-geist-medium text-slate-800">
+              Sign-in with Apple
+            </Text>
           </TouchableOpacity>
         </View>
 
-        {/* Divider */}
-        <Text style={styles.dividerText}>Or sign-in with</Text>
+        <Text className="text-[18px] font-geist-medium text-slate-400 mt-7 mb-4">
+          Or sign-in with
+        </Text>
 
-        {/* Action Buttons */}
-        <View style={styles.actionGroup}>
-          <TouchableOpacity style={styles.greenBtn} activeOpacity={0.85}>
-            <View style={styles.greenBtnLeft}>
+        <View className="w-full">
+          <TouchableOpacity
+            className="flex-row items-center justify-between bg-emerald-500 h-[52px] rounded-full px-5 my-1.5 shadow-md"
+            activeOpacity={0.85}
+          >
+            <View className="flex-row items-center">
               <Ionicons name="phone-portrait-outline" size={20} color="#fff" />
-              <Text style={styles.greenBtnText}>Phone</Text>
+              <Text className="text-base font-geist-bold text-white font-semibold ml-3">
+                Phone
+              </Text>
             </View>
             <Ionicons name="arrow-forward" size={20} color="#fff" />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.greenBtn} activeOpacity={0.85}>
-            <View style={styles.greenBtnLeft}>
+          <TouchableOpacity
+            className="flex-row items-center justify-between bg-emerald-500 h-[52px] rounded-full px-5 my-1.5 shadow-md"
+            activeOpacity={0.85}
+          >
+            <View className="flex-row items-center">
               <Ionicons name="mail-outline" size={20} color="#fff" />
-              <Text style={styles.greenBtnText}>Email</Text>
+              <Text className="text-base font-geist-bold text-white font-semibold ml-3">
+                Email
+              </Text>
             </View>
             <Ionicons name="arrow-forward" size={20} color="#fff" />
           </TouchableOpacity>
         </View>
 
-        {/* Language Selection */}
-        <Text style={styles.langLabel}>Select preferable language</Text>
-        <TouchableOpacity style={styles.languageSelector} activeOpacity={0.7}>
-          <Ionicons name="globe-outline" size={18} color="#10B981" />
-          <Text style={styles.languageText}>{selectedLanguage}</Text>
-          <Ionicons name="chevron-down" size={14} color="black" />
-        </TouchableOpacity>
+        <Text className="text-[17px] font-geist text-center font-light text-slate-400 mt-8 mb-2">
+          Select preferable language
+        </Text>
+        <View className="flex items-center">
+          <TouchableOpacity
+            className="flex-row items-center justify-center bg-slate-50 px-4 py-3 rounded-full border border-slate-200"
+            activeOpacity={0.7}
+          >
+            <Ionicons name="globe-outline" size={18} color="#10B981" />
+            <Text className="text-[15px] font-geist  text-slate-800 mx-2">
+              {selectedLanguage}
+            </Text>
+            <Ionicons name="chevron-down" size={14} color="black" />
+          </TouchableOpacity>
+        </View>
 
-        {/* Checkbox Section */}
         <TouchableOpacity
-          style={styles.checkboxContainer}
+          className="flex-row items-start leading-10 w-full mt-9 px-3"
           onPress={() => setAgreed(!agreed)}
           activeOpacity={0.8}
         >
-          <View style={[styles.checkbox, agreed && styles.checkboxChecked]}>
+          <View
+            className={`w-5 h-5 rounded-md justify-center items-center mr-3 mt-0.5 ${agreed ? "bg-emerald-500 border-emerald-500" : "border-[1.5px] border-slate-300"}`}
+          >
             {agreed && <Ionicons name="checkmark" size={14} color="#fff" />}
           </View>
-          <Text style={styles.checkboxLabel}>
+          <Text className="flex-1 text-[16px] font-geist text-slate-500 leading-5">
             I agree to Energo{" "}
-            <Text style={styles.greenLink}>Terms & Conditions</Text> and{" "}
-            <Text style={styles.greenLink}>Privacy Policy</Text>
+            <Text className="text-emerald-500 font-light">
+              Terms & Conditions
+            </Text>{" "}
+            and{" "}
+            <Text className="text-emerald-500 font-light">Privacy Policy</Text>
           </Text>
         </TouchableOpacity>
       </ScrollView>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#fff"
-  },
-  header: {
-    backgroundColor: "#10B981",
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0
-  },
-  headerSafeArea: {
-    paddingBottom: 12
-  },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 8,
-    height: 48
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    justifyContent: "center",
-    alignItems: "center"
-  },
-  headerTitle: {
-    color: "#fff",
-    fontSize: 20,
-    fontFamily: "Geist Bold",
-    fontWeight: "700"
-  },
-  scrollContent: {
-    paddingHorizontal: 24,
-    paddingBottom: 40,
-    alignItems: "center"
-  },
-  hiText: {
-    fontSize: 26,
-    fontFamily: "Geist Bold",
-    fontWeight: "700",
-    color: "#1F2937",
-    marginTop: 32,
-    textAlign: "center"
-  },
-  subTitle: {
-    fontSize: 14,
-    fontFamily: "Geist",
-    color: "#4B5563",
-    marginTop: 8,
-    textAlign: "center"
-  },
-  socialGroup: {
-    width: "100%",
-    marginTop: 28
-  },
-  socialBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#F9FAFB",
-    height: 52,
-    borderRadius: 12,
-    marginVertical: 6,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1
-  },
-  socialIcon: {
-    marginRight: 12
-  },
-  socialBtnText: {
-    fontSize: 15,
-    fontFamily: "Geist Medium",
-    color: "#1F2937",
-    fontWeight: "500"
-  },
-  dividerText: {
-    fontSize: 14,
-    fontFamily: "Geist Medium",
-    color: "#9CA3AF",
-    marginTop: 28,
-    marginBottom: 16
-  },
-  actionGroup: {
-    width: "100%"
-  },
-  greenBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: "#10B981",
-    height: 52,
-    borderRadius: 26,
-    paddingHorizontal: 20,
-    marginVertical: 6,
-    shadowColor: "#10B981",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 3
-  },
-  greenBtnLeft: {
-    flexDirection: "row",
-    alignItems: "center"
-  },
-  greenBtnText: {
-    color: "#fff",
-    fontSize: 15,
-    fontFamily: "Geist Bold",
-    fontWeight: "600",
-    marginLeft: 12
-  },
-  langLabel: {
-    fontSize: 13,
-    fontFamily: "Geist Medium",
-    color: "#9CA3AF",
-    marginTop: 32,
-    marginBottom: 8
-  },
-  languageSelector: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F9FAFB",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: "#E5E7EB"
-  },
-  languageText: {
-    fontSize: 14,
-    fontFamily: "Geist Medium",
-    color: "#1F2937",
-    marginHorizontal: 8
-  },
-  checkboxContainer: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    width: "100%",
-    marginTop: 36,
-    paddingHorizontal: 12
-  },
-  checkbox: {
-    width: 20,
-    height: 20,
-    borderRadius: 4,
-    borderWidth: 1.5,
-    borderColor: "#D1D5DB",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 12,
-    marginTop: 2
-  },
-  checkboxChecked: {
-    backgroundColor: "#10B981",
-    borderColor: "#10B981"
-  },
-  checkboxLabel: {
-    flex: 1,
-    fontSize: 13,
-    fontFamily: "Geist",
-    color: "#6B7280",
-    lineHeight: 18
-  },
-  greenLink: {
-    color: "#10B981",
-    fontWeight: "600"
-  }
-});

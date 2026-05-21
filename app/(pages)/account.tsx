@@ -14,7 +14,7 @@ const menuItems: MenuItem[] = [
   { label: "Rent History", icon: "time-outline" },
   { label: "My Wallet", icon: "wallet-outline" },
   { label: "Payment Methods", icon: "card-outline" },
-  { label: "Profile", icon: "person-outline" },
+  { label: "Profile", icon: "person-outline" }
 ];
 
 export default function AccountScreen() {
@@ -39,14 +39,13 @@ export default function AccountScreen() {
           <View style={{ width: 40 }} />
         </View>
 
-        {/* Menu List */}
         <View style={styles.menuList}>
           {menuItems.map((item, index) => (
             <TouchableOpacity
               key={item.label}
               style={[
                 styles.menuItem,
-                index < menuItems.length - 1 && styles.menuItemBorder,
+                index < menuItems.length - 1 && styles.menuItemBorder
               ]}
               activeOpacity={0.6}
               onPress={() => router.push("/accountopening")}
@@ -62,7 +61,6 @@ export default function AccountScreen() {
           ))}
         </View>
 
-        {/* Footer Language Selector */}
         <View style={styles.footer}>
           <TouchableOpacity style={styles.languageSelector} activeOpacity={0.7}>
             <Ionicons name="globe-outline" size={18} color="#10B981" />
@@ -78,10 +76,10 @@ export default function AccountScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: "#fff"
   },
   safeArea: {
-    flex: 1,
+    flex: 1
   },
   headerRow: {
     flexDirection: "row",
@@ -89,37 +87,37 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 8,
     paddingVertical: 12,
-    borderBottomWidth: 0,
+    borderBottomWidth: 0
   },
   backBtn: {
     width: 40,
     height: 40,
     justifyContent: "center",
-    alignItems: "center",
+    alignItems: "center"
   },
   headerTitle: {
     fontSize: 18,
     fontFamily: "Geist Bold",
     fontWeight: "400",
-    color: "#1F2937",
+    color: "#1F2937"
   },
   menuList: {
     marginTop: 12,
-    paddingHorizontal: 24,
+    paddingHorizontal: 24
   },
   menuItem: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 20,
+    paddingVertical: 20
   },
   menuItemBorder: {
     borderBottomWidth: 1,
-    borderBottomColor: "#F3F4F6",
+    borderBottomColor: "#F3F4F6"
   },
   menuItemLeft: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "center"
   },
   iconContainer: {
     width: 36,
@@ -128,19 +126,19 @@ const styles = StyleSheet.create({
     backgroundColor: "#F0FDF9",
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 16,
+    marginRight: 16
   },
   menuItemLabel: {
     fontSize: 16,
     fontFamily: "Geist Medium",
-    color: "#1F2937",
+    color: "#1F2937"
   },
   footer: {
     position: "absolute",
     bottom: 32,
     left: 0,
     right: 0,
-    alignItems: "center",
+    alignItems: "center"
   },
   languageSelector: {
     flexDirection: "row",
@@ -150,12 +148,12 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: "#E5E7EB"
   },
   languageText: {
     fontSize: 14,
     fontFamily: "Geist Medium",
     color: "#1F2937",
-    marginHorizontal: 8,
-  },
+    marginHorizontal: 8
+  }
 });
