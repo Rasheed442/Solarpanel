@@ -13,7 +13,7 @@ const EXTRA = width * 0.6;
 export default function HomeScreen() {
   const router = useRouter();
   const animations = useRef(
-    Array.from({ length: STRIPE_COUNT * 2 }, () => new Animated.Value(0))
+    Array.from({ length: STRIPE_COUNT * 2 }, () => new Animated.Value(0)),
   ).current;
 
   useEffect(() => {
@@ -26,9 +26,9 @@ export default function HomeScreen() {
           toValue: 1,
           duration: 1000,
           delay: 300,
-          useNativeDriver: true
-        })
-      )
+          useNativeDriver: true,
+        }),
+      ),
     ).start(() => {
       navigationTimer = setTimeout(() => {
         router.push("/setup");
@@ -58,17 +58,17 @@ export default function HomeScreen() {
             {
               translateX: anim.interpolate({
                 inputRange: [0, 1],
-                outputRange: [0, -(width + EXTRA) * 1.2]
-              })
+                outputRange: [0, -(width + EXTRA) * 1.2],
+              }),
             },
             {
               translateY: anim.interpolate({
                 inputRange: [0, 1],
-                outputRange: [0, -height]
-              })
-            }
-          ]
-        }
+                outputRange: [0, -height],
+              }),
+            },
+          ],
+        },
       ]}
     />
   ));
@@ -89,17 +89,17 @@ export default function HomeScreen() {
             {
               translateX: anim.interpolate({
                 inputRange: [0, 1],
-                outputRange: [0, (width + EXTRA) * 1.2]
-              })
+                outputRange: [0, (width + EXTRA) * 1.2],
+              }),
             },
             {
               translateY: anim.interpolate({
                 inputRange: [0, 1],
-                outputRange: [0, height]
-              })
-            }
-          ]
-        }
+                outputRange: [0, height],
+              }),
+            },
+          ],
+        },
       ]}
     />
   ));
@@ -129,7 +129,7 @@ export default function HomeScreen() {
           style={{ width: 220, height: 50 }}
           contentFit="contain"
         /> */}
-        <Text className="font-orelega-one text-white text-[120px]">Bingo</Text>
+        <Text className="font-orelega-one text-white text-[80px]">Energo</Text>
       </View>
     </SafeAreaView>
   );
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
     alignItems: "center",
     justifyContent: "center",
-    overflow: "hidden"
+    overflow: "hidden",
   },
   topPanel: {
     position: "absolute",
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     // Full height so skewed stripes don't leave gaps at edges
     height: height * 0.55 + width * 0.4,
     overflow: "hidden",
-    zIndex: 10
+    zIndex: 10,
   },
   bottomPanel: {
     position: "absolute",
@@ -162,17 +162,17 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     zIndex: 10,
     // Flip the panel so stripes mirror top correctly
-    transform: [{ scaleX: -1 }]
+    transform: [{ scaleX: -1 }],
   },
   stripe: {
     position: "absolute",
     backgroundColor: "black",
     borderTopRightRadius: 30,
-    borderTopLeftRadius: 30
+    borderTopLeftRadius: 30,
   },
   logoWrap: {
     zIndex: 20,
     alignItems: "center",
-    justifyContent: "center"
-  }
+    justifyContent: "center",
+  },
 });
