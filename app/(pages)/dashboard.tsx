@@ -1,0 +1,1384 @@
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { Stack, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Animated,
+  Dimensions,
+  Modal,
+  PanResponder,
+  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+// Import react-native-maps conditionally or normally
+let MapView: any = null;
+let Marker: any = null;
+if (Platform.OS !== "web") {
+  try {
+    const Maps = require("react-native-maps");
+    MapView = Maps.default;
+    Marker = Maps.Marker;
+  } catch (e) {
+    console.warn("Failed to load react-native-maps", e);
+  }
+}
+
+const MAP_SIZE = 1200;
+
+interface Station {
+  id: number;
+  name: string;
+  distance: string;
+  available: number;
+  total: number;
+  price: string;
+  x: number; // For web mock map
+  y: number; // For web mock map
+  lat: number; // For real map
+  lng: number; // For real map
+}
+
+const initialStations: Station[] = [
+  {
+    id: 1,
+    name: "Tian'an Kaifulai Shopping Center",
+    distance: "120m • 2 min walk",
+    available: 7,
+    total: 10,
+    price: "$1.50/hr",
+    x: 480,
+    y: 420,
+    lat: 39.9002,
+    lng: 116.3970
+  },
+  {
+    id: 2,
+    name: "Quanjude Restaurant",
+    distance: "250m • 4 min walk",
+    available: 3,
+    total: 10,
+    price: "$1.50/hr",
+    x: 720,
+    y: 320,
+    lat: 39.9015,
+    lng: 116.4010
+  },
+  {
+    id: 3,
+    name: "Zhengyang Bridge Station",
+    distance: "380m • 6 min walk",
+    available: 9,
+    total: 10,
+    price: "$1.20/hr",
+    x: 420,
+    y: 750,
+    lat: 39.8970,
+    lng: 116.3955
+  },
+  {
+    id: 4,
+    name: "Miniso Qianmen St Branch",
+    distance: "510m • 8 min walk",
+    available: 0,
+    total: 10,
+    price: "$1.50/hr",
+    x: 280,
+    y: 840,
+    lat: 39.8955,
+    lng: 116.3920
+  },
+  {
+    id: 5,
+    name: "Xindalu Station",
+    distance: "620m • 10 min walk",
+    available: 5,
+    total: 10,
+    price: "$1.50/hr",
+    x: 520,
+    y: 180,
+    lat: 39.9030,
+    lng: 116.3985
+  }
+];
+
+const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
+
+export default function DashboardScreen() {
+  const router = useRouter();
+  const mapRef = useRef<any>(null);
+
+  // State
+  const [stationsList, setStationsList] = useState<Station[]>(initialStations);
+  const [selectedStation, setSelectedStation] = useState<Station | null>(null);
+  const [activeFilter, setActiveFilter] = useState<"all" | "available">("all");
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [isScanningSuccess, setIsScanningSuccess] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Animated values
+  const pan = useRef(new Animated.ValueXY()).current;
+  const drawerAnim = useRef(new Animated.Value(-320)).current;
+  const backdropAnim = useRef(new Animated.Value(0)).current;
+  const cardAnim = useRef(new Animated.Value(300)).current;
+  const laserAnim = useRef(new Animated.Value(0)).current;
+  const toastAnim = useRef(new Animated.Value(-100)).current;
+
+  // Pulsating user dot
+  const pulseScale = useRef(new Animated.Value(1)).current;
+  const pulseOpacity = useRef(new Animated.Value(0.6)).current;
+
+  useEffect(() => {
+    Animated.loop(
+      Animated.parallel([
+        Animated.sequence([
+          Animated.timing(pulseScale, {
+            toValue: 2.2,
+            duration: 2000,
+            useNativeDriver: true
+          }),
+          Animated.timing(pulseScale, {
+            toValue: 1,
+            duration: 0,
+            useNativeDriver: true
+          })
+        ]),
+        Animated.sequence([
+          Animated.timing(pulseOpacity, {
+            toValue: 0,
+            duration: 2000,
+            useNativeDriver: true
+          }),
+          Animated.timing(pulseOpacity, {
+            toValue: 0.6,
+            duration: 0,
+            useNativeDriver: true
+          })
+        ])
+      ])
+    ).start();
+  }, []);
+
+  // Center map on Mount (web only)
+  useEffect(() => {
+    if (Platform.OS === "web") {
+      const winWidth = Dimensions.get("window").width;
+      const winHeight = Dimensions.get("window").height;
+      pan.setValue({
+        x: winWidth / 2 - 600,
+        y: winHeight / 2 - 600
+      });
+    }
+  }, []);
+
+  // Map Pan Dragging Handlers (web only)
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: () => {
+        // @ts-ignore
+        pan.setOffset({ x: pan.x._value, y: pan.y._value });
+        pan.setValue({ x: 0, y: 0 });
+      },
+      onPanResponderMove: Animated.event([null, { dx: pan.x, dy: pan.y }], {
+        useNativeDriver: false
+      }),
+      onPanResponderRelease: () => {
+        pan.flattenOffset();
+        // @ts-ignore
+        const currentX = pan.x._value;
+        // @ts-ignore
+        const currentY = pan.y._value;
+
+        const winWidth = Dimensions.get("window").width;
+        const winHeight = Dimensions.get("window").height;
+
+        const minX = -(MAP_SIZE - winWidth);
+        const maxX = 0;
+        const minY = -(MAP_SIZE - winHeight);
+        const maxY = 0;
+
+        let targetX = currentX;
+        let targetY = currentY;
+
+        if (currentX < minX) targetX = minX;
+        if (currentX > maxX) targetX = maxX;
+        if (currentY < minY) targetY = minY;
+        if (currentY > maxY) targetY = maxY;
+
+        Animated.spring(pan, {
+          toValue: { x: targetX, y: targetY },
+          useNativeDriver: false
+        }).start();
+      }
+    })
+  ).current;
+
+  // GPS Recenter Map
+  const handleGPSRecenter = () => {
+    if (Platform.OS === "web") {
+      const winWidth = Dimensions.get("window").width;
+      const winHeight = Dimensions.get("window").height;
+      Animated.spring(pan, {
+        toValue: {
+          x: winWidth / 2 - 600,
+          y: winHeight / 2 - 600
+        },
+        useNativeDriver: false
+      }).start();
+    } else {
+      mapRef.current?.animateToRegion(
+        {
+          latitude: 39.8995,
+          longitude: 116.3975,
+          latitudeDelta: 0.015,
+          longitudeDelta: 0.015
+        },
+        1000
+      );
+    }
+    showToast("Centered map to current location");
+  };
+
+  // Toast Helper
+  const showToast = (message: string) => {
+    setToastMessage(message);
+    Animated.sequence([
+      Animated.timing(toastAnim, {
+        toValue: 60,
+        duration: 350,
+        useNativeDriver: true
+      }),
+      Animated.delay(2200),
+      Animated.timing(toastAnim, {
+        toValue: -100,
+        duration: 300,
+        useNativeDriver: true
+      })
+    ]).start(() => {
+      setToastMessage(null);
+    });
+  };
+
+  // Drawer Helpers
+  const openDrawer = () => {
+    setIsDrawerOpen(true);
+    Animated.parallel([
+      Animated.timing(drawerAnim, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true
+      }),
+      Animated.timing(backdropAnim, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true
+      })
+    ]).start();
+  };
+
+  const closeDrawer = () => {
+    Animated.parallel([
+      Animated.timing(drawerAnim, {
+        toValue: -320,
+        duration: 250,
+        useNativeDriver: true
+      }),
+      Animated.timing(backdropAnim, {
+        toValue: 0,
+        duration: 250,
+        useNativeDriver: true
+      })
+    ]).start(() => {
+      setIsDrawerOpen(false);
+    });
+  };
+
+  // Detail Card Helpers
+  const showStationCard = (station: Station) => {
+    setSelectedStation(station);
+    Animated.spring(cardAnim, {
+      toValue: 0,
+      tension: 60,
+      friction: 8,
+      useNativeDriver: true
+    }).start();
+  };
+
+  const hideStationCard = () => {
+    Animated.timing(cardAnim, {
+      toValue: 300,
+      duration: 200,
+      useNativeDriver: true
+    }).start(() => {
+      setSelectedStation(null);
+    });
+  };
+
+  // Filter Action
+  const handleToggleFilter = () => {
+    setActiveFilter((prev) => {
+      const next = prev === "all" ? "available" : "all";
+      showToast(
+        next === "available"
+          ? "Showing available stations only"
+          : "Showing all stations"
+      );
+      return next;
+    });
+  };
+
+  // Rent Scanner Simulator
+  const handleOpenScanner = () => {
+    setIsScannerOpen(true);
+    setIsScanningSuccess(false);
+  };
+
+  // Laser scanner animation loop
+  useEffect(() => {
+    if (isScannerOpen) {
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(laserAnim, {
+            toValue: 210,
+            duration: 2000,
+            useNativeDriver: true
+          }),
+          Animated.timing(laserAnim, {
+            toValue: 0,
+            duration: 2000,
+            useNativeDriver: true
+          })
+        ])
+      ).start();
+    } else {
+      laserAnim.setValue(0);
+    }
+  }, [isScannerOpen]);
+
+  const handleSimulateScan = () => {
+    setIsScanningSuccess(true);
+    
+    // Decrement battery count of the selected or fallback station
+    const targetId = selectedStation ? selectedStation.id : 1;
+    setStationsList((prevList) =>
+      prevList.map((station) => {
+        if (station.id === targetId && station.available > 0) {
+          const updated = { ...station, available: station.available - 1 };
+          if (selectedStation && selectedStation.id === station.id) {
+            setSelectedStation(updated);
+          }
+          return updated;
+        }
+        return station;
+      })
+    );
+
+    setTimeout(() => {
+      setIsScannerOpen(false);
+      setIsScanningSuccess(false);
+      showToast("Scan successful! Unlocked power bank in slot #3.");
+    }, 2200);
+  };
+
+  const filteredStations = stationsList.filter((s) => {
+    if (activeFilter === "available") return s.available > 0;
+    return true;
+  });
+
+  const renderMap = () => {
+    if (Platform.OS === "web" || !MapView) {
+      // Fallback scrollable mock map for web and when maps module is not loaded
+      return (
+        <Animated.View
+          style={[
+            styles.mapContainer,
+            {
+              transform: pan.getTranslateTransform()
+            }
+          ]}
+          {...panResponder.panHandlers}
+        >
+          {/* Background land */}
+          <View style={styles.mapBase} />
+
+          {/* Green Parks */}
+          <View style={[styles.park, { left: 80, top: 120, width: 280, height: 200 }]} />
+          <View style={[styles.park, { left: 450, top: 580, width: 180, height: 100 }]} />
+          <View style={[styles.park, { left: 100, top: 850, width: 250, height: 250 }]} />
+
+          {/* Blue Water bodies */}
+          <View style={[styles.water, { left: 800, top: 600, width: 350, height: 180 }]} />
+          <View style={[styles.water, { left: 0, top: 0, width: 1200, height: 60 }]} />
+
+          {/* Grid Blocks/Buildings */}
+          <View style={[styles.building, { left: 450, top: 100, width: 200, height: 120 }]} />
+          <View style={[styles.building, { left: 700, top: 120, width: 250, height: 200 }]} />
+          <View style={[styles.building, { left: 80, top: 400, width: 280, height: 120 }]} />
+          <View style={[styles.building, { left: 80, top: 600, width: 280, height: 200 }]} />
+          <View style={[styles.building, { left: 700, top: 380, width: 200, height: 180 }]} />
+
+          {/* Roads */}
+          <View style={[styles.road, { left: 0, top: 280, width: 1200, height: 40 }]} />
+          <View style={[styles.road, { left: 0, top: 520, width: 1200, height: 44 }]} />
+          <View style={[styles.road, { left: 0, top: 800, width: 1200, height: 40 }]} />
+          <View style={[styles.road, { left: 380, top: 60, width: 44, height: 1140 }]} />
+          <View style={[styles.road, { left: 650, top: 60, width: 40, height: 1140 }]} />
+          <View style={[styles.road, { left: 950, top: 60, width: 36, height: 1140 }]} />
+
+          {/* Road Names */}
+          <Text style={[styles.roadName, { left: 150, top: 292 }]}>Jiaomin Ln</Text>
+          <Text style={[styles.roadName, { left: 450, top: 532 }]}>Qianmen E St</Text>
+          <Text style={[styles.roadName, { left: 750, top: 812 }]}>W Damochang St</Text>
+          <Text style={[styles.roadName, { left: 390, top: 650, transform: [{ rotate: "90deg" }] }]}>
+            Guangchang East Side Rd
+          </Text>
+          <Text style={[styles.roadName, { left: 660, top: 400, transform: [{ rotate: "90deg" }] }]}>
+            Qianmen E Rd
+          </Text>
+
+          {/* Landmarks */}
+          <Text style={[styles.landmarkLabel, { left: 480, top: 120 }]}>Xindalu</Text>
+          <Text style={[styles.landmarkLabel, { left: 710, top: 140 }]}>Tian'an Kaifulai Shopping Center</Text>
+          <Text style={[styles.landmarkLabel, { left: 710, top: 390 }]}>Quanjude Restaurant</Text>
+          <Text style={[styles.landmarkLabel, { left: 150, top: 650 }]}>Zhengyang Bridge</Text>
+          <Text style={[styles.landmarkLabel, { left: 150, top: 900 }]}>Miniso Beijing</Text>
+
+          {/* User pulsating dot (Centered around 600, 600) */}
+          <View style={styles.userLocationContainer}>
+            <Animated.View
+              style={[
+                styles.userPulse,
+                {
+                  transform: [{ scale: pulseScale }],
+                  opacity: pulseOpacity
+                }
+              ]}
+            />
+            <View style={styles.userDot} />
+          </View>
+
+          {/* Station Markers */}
+          {filteredStations.map((station) => (
+            <TouchableOpacity
+              key={station.id}
+              style={[
+                styles.stationMarker,
+                {
+                  left: station.x - 22,
+                  top: station.y - 22,
+                  backgroundColor: station.available > 0 ? "#10B981" : "#EF4444"
+                }
+              ]}
+              activeOpacity={0.8}
+              onPress={() => showStationCard(station)}
+            >
+              <MaterialCommunityIcons name="qrcode" size={20} color="#fff" />
+            </TouchableOpacity>
+          ))}
+        </Animated.View>
+      );
+    }
+
+    // Actual Native Apple/Google MapView
+    return (
+      <MapView
+        ref={mapRef}
+        style={StyleSheet.absoluteFillObject}
+        initialRegion={{
+          latitude: 39.8995,
+          longitude: 116.3975,
+          latitudeDelta: 0.015,
+          longitudeDelta: 0.015
+        }}
+        showsUserLocation={false}
+      >
+        {/* Pulsating User Location Marker */}
+        <Marker coordinate={{ latitude: 39.8995, longitude: 116.3975 }} anchor={{ x: 0.5, y: 0.5 }}>
+          <View style={styles.userLocationMarkerContainer}>
+            <Animated.View
+              style={[
+                styles.userPulse,
+                {
+                  transform: [{ scale: pulseScale }],
+                  opacity: pulseOpacity
+                }
+              ]}
+            />
+            <View style={styles.userDot} />
+          </View>
+        </Marker>
+
+        {/* Station Markers */}
+        {filteredStations.map((station) => (
+          <Marker
+            key={station.id}
+            coordinate={{ latitude: station.lat, longitude: station.lng }}
+            onPress={() => showStationCard(station)}
+            anchor={{ x: 0.5, y: 0.5 }}
+          >
+            <View
+              style={[
+                styles.stationMarkerPin,
+                {
+                  backgroundColor: station.available > 0 ? "#10B981" : "#EF4444"
+                }
+              ]}
+            >
+              <MaterialCommunityIcons name="qrcode" size={16} color="#fff" />
+            </View>
+          </Marker>
+        ))}
+      </MapView>
+    );
+  };
+
+  return (
+    <View style={styles.container}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <StatusBar style="dark" />
+
+      {/* Render selected map interface */}
+      {renderMap()}
+
+      {/* Floating Controls Overlay */}
+      <View style={styles.controlsOverlay} pointerEvents="box-none">
+        {/* Menu Button (Hides when drawer is open) */}
+        {!isDrawerOpen && (
+          <TouchableOpacity style={styles.menuBtn} onPress={openDrawer}>
+            <Ionicons name="menu" size={24} color="black" />
+          </TouchableOpacity>
+        )}
+
+        {/* Search Button */}
+        <TouchableOpacity style={styles.searchBtn}>
+          <Ionicons name="search" size={22} color="black" />
+        </TouchableOpacity>
+
+        {/* Bottom Right buttons - Moved down slightly */}
+        <View style={styles.bottomRightGroup} pointerEvents="box-none">
+          {/* Filter Button */}
+          <TouchableOpacity
+            style={[
+              styles.roundBtn,
+              activeFilter === "available" && styles.roundBtnActive
+            ]}
+            onPress={handleToggleFilter}
+          >
+            <Ionicons
+              name="funnel"
+              size={20}
+              color={activeFilter === "available" ? "#fff" : "black"}
+            />
+          </TouchableOpacity>
+
+          {/* GPS Button */}
+          <TouchableOpacity style={styles.roundBtn} onPress={handleGPSRecenter}>
+            <Ionicons name="locate" size={20} color="black" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Floating details card */}
+        {selectedStation && (
+          <Animated.View
+            style={[
+              styles.detailsCard,
+              { transform: [{ translateY: cardAnim }] }
+            ]}
+          >
+            <View style={styles.cardHeader}>
+              <View style={styles.cardTitleCol}>
+                <Text style={styles.stationTitle} numberOfLines={1}>
+                  {selectedStation.name}
+                </Text>
+                <Text style={styles.stationDistance}>
+                  {selectedStation.distance}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.closeCardBtn}
+                onPress={hideStationCard}
+              >
+                <Ionicons name="close" size={20} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.cardDivider} />
+
+            <View style={styles.cardInfoRow}>
+              <View style={styles.cardInfoCol}>
+                <Text style={styles.infoLabel}>Available Power Banks</Text>
+                <View style={styles.powerBankCountRow}>
+                  <Ionicons name="battery-charging" size={22} color="#10B981" />
+                  <Text style={styles.powerBankCountText}>
+                    {selectedStation.available}
+                    <Text style={styles.powerBankTotal}>
+                      {" "}
+                      / {selectedStation.total}
+                    </Text>
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.cardInfoCol}>
+                <Text style={styles.infoLabel}>Pricing</Text>
+                <Text style={styles.priceText}>{selectedStation.price}</Text>
+              </View>
+            </View>
+
+            {/* Progress Indicator */}
+            <View style={styles.progressContainer}>
+              <View style={styles.progressBarBg}>
+                <View
+                  style={[
+                    styles.progressBarFill,
+                    {
+                      width: `${
+                        (selectedStation.available / selectedStation.total) *
+                        100
+                      }%`,
+                      backgroundColor:
+                        selectedStation.available > 4
+                          ? "#10B981"
+                          : selectedStation.available > 0
+                          ? "#F59E0B"
+                          : "#EF4444"
+                    }
+                  ]}
+                />
+              </View>
+            </View>
+
+            {/* Port Supports */}
+            <View style={styles.portsRow}>
+              <View style={styles.portPill}>
+                <Text style={styles.portText}>Type-C</Text>
+              </View>
+              <View style={styles.portPill}>
+                <Text style={styles.portText}>Lightning</Text>
+              </View>
+              <View style={styles.portPill}>
+                <Text style={styles.portText}>Micro-USB</Text>
+              </View>
+            </View>
+          </Animated.View>
+        )}
+
+        {/* Large "Rent" button */}
+        <View style={styles.rentButtonContainer} pointerEvents="box-none">
+          <View style={styles.rentOuterHalo}>
+            <TouchableOpacity
+              style={styles.rentBtnInner}
+              activeOpacity={0.8}
+              onPress={handleOpenScanner}
+            >
+              <MaterialCommunityIcons name="qrcode-scan" size={28} color="#fff" />
+              <Text style={styles.rentText}>Rent</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+
+      {/* Slide Navigation Side Drawer */}
+      {isDrawerOpen && (
+        <View style={StyleSheet.absoluteFillObject}>
+          {/* Fading Backdrop */}
+          <AnimatedTouchableOpacity
+            style={[styles.drawerBackdrop, { opacity: backdropAnim }]}
+            activeOpacity={1}
+            onPress={closeDrawer}
+          />
+          {/* Drawer Menu */}
+          <Animated.View
+            style={[
+              styles.drawerMenuContainer,
+              { transform: [{ translateX: drawerAnim }] }
+            ]}
+          >
+            <SafeAreaView style={styles.drawerSafeArea} edges={["top", "bottom"]}>
+              <Text style={styles.drawerTitle}>Energo</Text>
+
+              <View style={styles.drawerList}>
+                <TouchableOpacity style={styles.drawerItem} activeOpacity={0.6} onPress={closeDrawer}>
+                  <View style={styles.drawerItemLeft}>
+                    <Ionicons name="person-outline" size={22} color="#10B981" />
+                    <Text style={styles.drawerItemText}>Account</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.drawerItem} activeOpacity={0.6} onPress={closeDrawer}>
+                  <View style={styles.drawerItemLeft}>
+                    <Ionicons name="card-outline" size={22} color="#10B981" />
+                    <Text style={styles.drawerItemText}>Passes</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.drawerItem} activeOpacity={0.6} onPress={closeDrawer}>
+                  <View style={styles.drawerItemLeft}>
+                    <Ionicons
+                      name="share-social-outline"
+                      size={22}
+                      color="#10B981"
+                    />
+                    <Text style={styles.drawerItemText}>Referral Reward</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.drawerItem} activeOpacity={0.6} onPress={closeDrawer}>
+                  <View style={styles.drawerItemLeft}>
+                    <Ionicons
+                      name="help-circle-outline"
+                      size={22}
+                      color="#10B981"
+                    />
+                    <Text style={styles.drawerItemText}>Help & Legal</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.drawerFooter}>
+                <TouchableOpacity
+                  style={styles.languageSelector}
+                  activeOpacity={0.7}
+                  onPress={closeDrawer}
+                >
+                  <Ionicons name="globe-outline" size={18} color="#10B981" />
+                  <Text style={styles.languageText}>English</Text>
+                  <Ionicons name="chevron-down" size={14} color="black" />
+                </TouchableOpacity>
+              </View>
+            </SafeAreaView>
+          </Animated.View>
+        </View>
+      )}
+
+      {/* Floating Header Toast Notification */}
+      {toastMessage && (
+        <Animated.View
+          style={[
+            styles.toastBox,
+            { transform: [{ translateY: toastAnim }] }
+          ]}
+        >
+          <Text style={styles.toastText}>{toastMessage}</Text>
+        </Animated.View>
+      )}
+
+      {/* QR Scanner Simulator Modal */}
+      <Modal
+        visible={isScannerOpen}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setIsScannerOpen(false)}
+      >
+        <View style={styles.scannerModalOverlay}>
+          <SafeAreaView style={styles.scannerSafeArea}>
+            <View style={styles.scannerHeader}>
+              <TouchableOpacity
+                style={styles.scannerCloseBtn}
+                onPress={() => setIsScannerOpen(false)}
+              >
+                <Ionicons name="arrow-back" size={24} color="#fff" />
+              </TouchableOpacity>
+              <Text style={styles.scannerTitle}>Scan QR Code</Text>
+              <View style={{ width: 40 }} />
+            </View>
+
+            {!isScanningSuccess ? (
+              <View style={styles.scannerMainArea}>
+                <Text style={styles.scannerInstructions}>
+                  Align the QR code on the Energo station inside the square box
+                </Text>
+
+                {/* Scanning Frame */}
+                <View style={styles.scanTargetFrame}>
+                  {/* Corner Brackets */}
+                  <View style={[styles.cornerBracket, { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4 }]} />
+                  <View style={[styles.cornerBracket, { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4 }]} />
+                  <View style={[styles.cornerBracket, { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4 }]} />
+                  <View style={[styles.cornerBracket, { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4 }]} />
+
+                  {/* Scan Laser Line */}
+                  <Animated.View
+                    style={[
+                      styles.scanLaserLine,
+                      { transform: [{ translateY: laserAnim }] }
+                    ]}
+                  />
+                </View>
+
+                {/* Simulate Button */}
+                <TouchableOpacity
+                  style={styles.simulateScanBtn}
+                  activeOpacity={0.8}
+                  onPress={handleSimulateScan}
+                >
+                  <Text style={styles.simulateScanText}>
+                    Simulate Successful QR Scan
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={styles.successScanContainer}>
+                <View style={styles.successCheckCircle}>
+                  <Ionicons name="checkmark-sharp" size={60} color="#10B981" />
+                </View>
+                <Text style={styles.successMainTitle}>Rental Confirmed!</Text>
+                <Text style={styles.successSubtext}>
+                  Please retrieve your power bank from slot #3 at the station
+                </Text>
+              </View>
+            )}
+          </SafeAreaView>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: "#F4F3F0"
+  },
+  mapContainer: {
+    width: MAP_SIZE,
+    height: MAP_SIZE,
+    position: "absolute"
+  },
+  mapBase: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "#F4F3F0"
+  },
+  park: {
+    position: "absolute",
+    backgroundColor: "#E2F0D9",
+    borderRadius: 12
+  },
+  water: {
+    position: "absolute",
+    backgroundColor: "#D2E5FC",
+    borderRadius: 8
+  },
+  building: {
+    position: "absolute",
+    backgroundColor: "#EAE9E6",
+    borderWidth: 1,
+    borderColor: "#E0DFDC",
+    borderRadius: 6
+  },
+  road: {
+    position: "absolute",
+    backgroundColor: "#FFFFFF",
+    borderColor: "#E5E7EB",
+    borderWidth: 1
+  },
+  roadName: {
+    position: "absolute",
+    fontSize: 9,
+    fontFamily: "Geist Medium",
+    color: "#9CA3AF",
+    textTransform: "uppercase"
+  },
+  landmarkLabel: {
+    position: "absolute",
+    fontSize: 10,
+    fontFamily: "Geist-Bold",
+    fontWeight: "bold",
+    color: "#6B7280",
+    textAlign: "center",
+    maxWidth: 120
+  },
+  userLocationContainer: {
+    position: "absolute",
+    left: 600,
+    top: 600,
+    width: 40,
+    height: 40,
+    transform: [{ translateX: -20 }, { translateY: -20 }],
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  userLocationMarkerContainer: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  userPulse: {
+    position: "absolute",
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "rgba(33, 150, 243, 0.35)"
+  },
+  userDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: "#2196F3",
+    borderWidth: 2,
+    borderColor: "#fff",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+    elevation: 2
+  },
+  stationMarker: {
+    position: "absolute",
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 3,
+    borderColor: "#fff",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.22,
+    shadowRadius: 4,
+    elevation: 4
+  },
+  stationMarkerPin: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 3,
+    borderColor: "#fff",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.22,
+    shadowRadius: 4,
+    elevation: 4
+  },
+  controlsOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 10
+  },
+  menuBtn: {
+    position: "absolute",
+    top: 54,
+    left: 18,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: "#fff",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 5,
+    elevation: 4
+  },
+  searchBtn: {
+    position: "absolute",
+    top: 54,
+    right: 18,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: "#fff",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 5,
+    elevation: 4
+  },
+  bottomRightGroup: {
+    position: "absolute",
+    bottom: 110, // Moved down a little bit from 140
+    right: 18,
+    alignItems: "center"
+  },
+  roundBtn: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: "#fff",
+    justifyContent: "center",
+    alignItems: "center",
+    marginVertical: 6,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 5,
+    elevation: 4
+  },
+  roundBtnActive: {
+    backgroundColor: "#10B981"
+  },
+  rentButtonContainer: {
+    position: "absolute",
+    bottom: 24,
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  rentOuterHalo: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: "rgba(16, 185, 129, 0.2)",
+    justifyContent: "center",
+    alignItems: "center"
+  },
+  rentBtnInner: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: "#10B981",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 5
+  },
+  rentText: {
+    color: "#fff",
+    fontSize: 13,
+    fontFamily: "Geist Bold",
+    fontWeight: "bold",
+    marginTop: 2
+  },
+  detailsCard: {
+    position: "absolute",
+    bottom: 136,
+    left: 16,
+    right: 16,
+    backgroundColor: "#fff",
+    borderRadius: 18,
+    padding: 18,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 6
+  },
+  cardHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center"
+  },
+  cardTitleCol: {
+    flex: 1,
+    paddingRight: 12
+  },
+  stationTitle: {
+    fontSize: 18,
+    fontFamily: "Geist Bold",
+    fontWeight: "700",
+    color: "#1F2937"
+  },
+  stationDistance: {
+    fontSize: 13,
+    fontFamily: "Geist",
+    color: "#6B7280",
+    marginTop: 2
+  },
+  closeCardBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "#F3F4F6",
+    justifyContent: "center",
+    alignItems: "center"
+  },
+  cardDivider: {
+    height: 1,
+    backgroundColor: "#E5E7EB",
+    marginVertical: 12
+  },
+  cardInfoRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginVertical: 4
+  },
+  cardInfoCol: {
+    flex: 1
+  },
+  infoLabel: {
+    fontSize: 11,
+    fontFamily: "Geist Medium",
+    color: "#9CA3AF",
+    textTransform: "uppercase"
+  },
+  powerBankCountRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 6
+  },
+  powerBankCountText: {
+    fontSize: 20,
+    fontFamily: "Geist Bold",
+    fontWeight: "700",
+    color: "#1F2937",
+    marginLeft: 6
+  },
+  powerBankTotal: {
+    fontSize: 14,
+    fontFamily: "Geist",
+    color: "#9CA3AF"
+  },
+  priceText: {
+    fontSize: 20,
+    fontFamily: "Geist Bold",
+    fontWeight: "700",
+    color: "#10B981",
+    marginTop: 6
+  },
+  progressContainer: {
+    marginTop: 14,
+    marginBottom: 8
+  },
+  progressBarBg: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#E5E7EB",
+    overflow: "hidden"
+  },
+  progressBarFill: {
+    height: "100%",
+    borderRadius: 3
+  },
+  portsRow: {
+    flexDirection: "row",
+    marginTop: 12
+  },
+  portPill: {
+    backgroundColor: "#F3F4F6",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    marginRight: 8
+  },
+  portText: {
+    fontSize: 11,
+    fontFamily: "Geist Medium",
+    color: "#4B5563"
+  },
+  drawerBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.4)"
+  },
+  drawerMenuContainer: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    bottom: 0,
+    width: 290,
+    backgroundColor: "#fff",
+    borderTopRightRadius: 20,
+    borderBottomRightRadius: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 4, height: 0 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 8
+  },
+  drawerSafeArea: {
+    flex: 1,
+    paddingHorizontal: 24,
+    paddingTop: 48,
+    paddingBottom: 24,
+    justifyContent: "space-between"
+  },
+  drawerTitle: {
+    fontSize: 32,
+    fontFamily: "Geist Bold",
+    fontWeight: "bold",
+    color: "#10B981",
+    marginBottom: 40
+  },
+  drawerList: {
+    flex: 1
+  },
+  drawerItem: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F3F4F6"
+  },
+  drawerItemLeft: {
+    flexDirection: "row",
+    alignItems: "center"
+  },
+  drawerItemText: {
+    fontSize: 16,
+    fontFamily: "Geist Medium",
+    color: "#1F2937",
+    marginLeft: 16
+  },
+  drawerFooter: {
+    paddingTop: 16
+  },
+  languageSelector: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F9FAFB",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 24,
+    alignSelf: "flex-start",
+    borderWidth: 1,
+    borderColor: "#E5E7EB"
+  },
+  languageText: {
+    fontSize: 14,
+    fontFamily: "Geist Medium",
+    color: "#1F2937",
+    marginHorizontal: 8
+  },
+  toastBox: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    backgroundColor: "#1F2937",
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 5,
+    elevation: 5,
+    zIndex: 100
+  },
+  toastText: {
+    color: "#fff",
+    fontSize: 13,
+    fontFamily: "Geist Medium",
+    textAlign: "center"
+  },
+  scannerModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.9)"
+  },
+  scannerSafeArea: {
+    flex: 1
+  },
+  scannerHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 12
+  },
+  scannerCloseBtn: {
+    padding: 8
+  },
+  scannerTitle: {
+    color: "#fff",
+    fontSize: 18,
+    fontFamily: "Geist Bold",
+    fontWeight: "700"
+  },
+  scannerMainArea: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 32
+  },
+  scannerInstructions: {
+    color: "#E5E7EB",
+    fontSize: 15,
+    fontFamily: "Geist",
+    textAlign: "center",
+    lineHeight: 22,
+    marginBottom: 48
+  },
+  scanTargetFrame: {
+    width: 250,
+    height: 250,
+    position: "relative",
+    justifyContent: "center",
+    alignItems: "center"
+  },
+  cornerBracket: {
+    position: "absolute",
+    width: 24,
+    height: 24,
+    borderColor: "#10B981"
+  },
+  scanLaserLine: {
+    width: "90%",
+    height: 3,
+    backgroundColor: "#10B981",
+    position: "absolute",
+    top: 15,
+    shadowColor: "#10B981",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.8,
+    shadowRadius: 4
+  },
+  simulateScanBtn: {
+    backgroundColor: "#10B981",
+    borderRadius: 28,
+    paddingVertical: 14,
+    paddingHorizontal: 28,
+    marginTop: 64,
+    shadowColor: "#10B981",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    elevation: 4
+  },
+  simulateScanText: {
+    color: "#fff",
+    fontSize: 15,
+    fontFamily: "Geist Bold",
+    fontWeight: "700"
+  },
+  successScanContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 32
+  },
+  successCheckCircle: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: "rgba(16, 185, 129, 0.15)",
+    borderWidth: 4,
+    borderColor: "#10B981",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 28
+  },
+  successMainTitle: {
+    color: "#fff",
+    fontSize: 24,
+    fontFamily: "Geist Bold",
+    fontWeight: "700",
+    marginBottom: 12
+  },
+  successSubtext: {
+    color: "#9CA3AF",
+    fontSize: 14,
+    fontFamily: "Geist",
+    textAlign: "center",
+    lineHeight: 20
+  }
+});
