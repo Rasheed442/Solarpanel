@@ -1,23 +1,94 @@
 import { google } from "@/constants";
+import { useAuth } from "@/contexts/auth-context";
 import { FontAwesome, Ionicons } from "@expo/vector-icons";
 import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import React, { useState } from "react";
-import { Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import React, { useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Animated,
+  Image,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function AccountOpeningScreen() {
   const router = useRouter();
+  const {
+    isSigningIn,
+    signInWithGoogle,
+    signInWithFacebook,
+    signInWithApple
+  } = useAuth();
   const [agreed, setAgreed] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState("English");
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [activeProvider, setActiveProvider] = useState<string | null>(null);
+  const toastAnim = useRef(new Animated.Value(-120)).current;
 
   const handleBack = () => {
     router.back();
   };
 
-  const handleSocialSignIn = (provider: string) => {
-    alert(`Sign-in with ${provider} simulated!`);
+  const showToast = (message: string) => {
+    setToastMessage(message);
+    Animated.sequence([
+      Animated.timing(toastAnim, {
+        toValue: 40,
+        duration: 300,
+        useNativeDriver: true
+      }),
+      Animated.delay(2200),
+      Animated.timing(toastAnim, {
+        toValue: -120,
+        duration: 300,
+        useNativeDriver: true
+      })
+    ]).start(() => setToastMessage(null));
   };
+
+  const requireAgreement = () => {
+    if (agreed) return true;
+    showToast(
+      "Please agree to Terms & Conditions and Privacy Policy before signing in."
+    );
+    return false;
+  };
+
+  const handleSocialSignIn = async (provider: "Google" | "Facebook" | "Apple") => {
+    if (!requireAgreement()) return;
+
+    setActiveProvider(provider);
+
+    const result =
+      provider === "Google"
+        ? await signInWithGoogle()
+        : provider === "Facebook"
+          ? await signInWithFacebook()
+          : await signInWithApple();
+
+    setActiveProvider(null);
+
+    if (result.success) {
+      router.replace("/dashboard");
+      return;
+    }
+
+    if (!result.cancelled) {
+      showToast(result.error);
+    }
+  };
+
+  const handlePhoneOrEmail = (route: "/signin-phone" | "/signin-email") => {
+    if (!requireAgreement()) return;
+    router.push(route);
+  };
+
+  const isProviderLoading = (provider: string) =>
+    isSigningIn && activeProvider === provider;
 
   return (
     <View className="flex-1 bg-white">
@@ -35,7 +106,7 @@ export default function AccountOpeningScreen() {
               <Ionicons name="chevron-back" size={24} color="#fff" />
             </TouchableOpacity>
             <Text className="text-white text-[22px] font-geist-bold">
-              Energo
+              Same Charge
             </Text>
             <View className="w-10" />
           </View>
@@ -47,7 +118,7 @@ export default function AccountOpeningScreen() {
           Hi
         </Text>
         <Text className="text-[18px] font-geist font-light text-slate-500 mt-2 text-center">
-          Join Energo with your social account
+          Join Same-Charge with your social account
         </Text>
 
         <View className="w-full mt-7">
@@ -59,11 +130,16 @@ export default function AccountOpeningScreen() {
               shadowRadius: 2,
               elevation: 1
             }}
-            className="flex-row gap-4 items-center px-4 bg-[#e6f9e7] h-[52px] rounded-[12px] my-1.5 border border-slate-200"
+            className="flex-row gap-4 items-center px-4 bg-[#e6f9e7] h-[52px] rounded my-1.5"
             onPress={() => handleSocialSignIn("Google")}
             activeOpacity={0.8}
+            disabled={isSigningIn}
           >
-            <Image source={google} style={{ width: 20, height: 20 }} alt="" />
+            {isProviderLoading("Google") ? (
+              <ActivityIndicator color="#10B981" style={{ marginRight: 8 }} />
+            ) : (
+              <Image source={google} style={{ width: 20, height: 20 }} alt="" />
+            )}
             <Text className="text-base font-geist-medium text-slate-800">
               Sign-in with Google
             </Text>
@@ -77,16 +153,21 @@ export default function AccountOpeningScreen() {
               shadowRadius: 2,
               elevation: 1
             }}
-            className="flex-row items-center px-4 bg-[#e6f9e7] h-[52px] rounded-[12px] my-1.5 border border-slate-200"
+            className="flex-row items-center px-4 bg-[#e6f9e7] h-[52px] rounded my-1.5"
             onPress={() => handleSocialSignIn("Facebook")}
             activeOpacity={0.8}
+            disabled={isSigningIn}
           >
-            <FontAwesome
-              name="facebook"
-              size={20}
-              color="#4267B2"
-              className="mr-3"
-            />
+            {isProviderLoading("Facebook") ? (
+              <ActivityIndicator color="#4267B2" style={{ marginRight: 12 }} />
+            ) : (
+              <FontAwesome
+                name="facebook"
+                size={20}
+                color="#4267B2"
+                className="mr-3"
+              />
+            )}
             <Text className="text-base font-geist-medium text-slate-800">
               Sign-in with Facebook
             </Text>
@@ -100,30 +181,37 @@ export default function AccountOpeningScreen() {
               shadowRadius: 2,
               elevation: 1
             }}
-            className="flex-row items-center px-4 bg-[#e6f9e7] h-[52px] rounded-[12px] my-1.5 border border-slate-200"
+            className="flex-row items-center px-4 bg-[#e6f9e7] h-[52px] rounded my-1.5"
             onPress={() => handleSocialSignIn("Apple")}
             activeOpacity={0.8}
+            disabled={isSigningIn}
           >
-            <FontAwesome
-              name="apple"
-              size={20}
-              color="black"
-              className="mr-3"
-            />
+            {isProviderLoading("Apple") ? (
+              <ActivityIndicator color="#000" style={{ marginRight: 12 }} />
+            ) : (
+              <FontAwesome
+                name="apple"
+                size={20}
+                color="black"
+                className="mr-3"
+              />
+            )}
             <Text className="text-base font-geist-medium text-slate-800">
               Sign-in with Apple
             </Text>
           </TouchableOpacity>
         </View>
 
-        <Text className="text-[18px] font-geist-medium text-slate-400 mt-7 mb-4">
+        <Text className="text-[18px] font-geist font-light text-slate-500 my-4">
           Or sign-in with
         </Text>
 
         <View className="w-full">
           <TouchableOpacity
-            className="flex-row items-center justify-between bg-emerald-500 h-[52px] rounded-full px-5 my-1.5 shadow-md"
+            className="flex-row items-center justify-between bg-emerald-500 h-[52px] rounded-full px-5 my-1.5 "
+            onPress={() => handlePhoneOrEmail("/signin-phone")}
             activeOpacity={0.85}
+            disabled={isSigningIn}
           >
             <View className="flex-row items-center">
               <Ionicons name="phone-portrait-outline" size={20} color="#fff" />
@@ -135,8 +223,10 @@ export default function AccountOpeningScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
-            className="flex-row items-center justify-between bg-emerald-500 h-[52px] rounded-full px-5 my-1.5 shadow-md"
+            className="flex-row items-center justify-between bg-emerald-500 h-[52px] rounded-full px-5 my-1.5 "
+            onPress={() => handlePhoneOrEmail("/signin-email")}
             activeOpacity={0.85}
+            disabled={isSigningIn}
           >
             <View className="flex-row items-center">
               <Ionicons name="mail-outline" size={20} color="#fff" />
@@ -175,7 +265,7 @@ export default function AccountOpeningScreen() {
             {agreed && <Ionicons name="checkmark" size={14} color="#fff" />}
           </View>
           <Text className="flex-1 text-[16px] font-geist text-slate-500 leading-5">
-            I agree to Energo{" "}
+            I agree to Same-Charge{" "}
             <Text className="text-emerald-500 font-light">
               Terms & Conditions
             </Text>{" "}
@@ -184,6 +274,36 @@ export default function AccountOpeningScreen() {
           </Text>
         </TouchableOpacity>
       </ScrollView>
+      {toastMessage && (
+        <Animated.View
+          style={{
+            position: "absolute",
+            left: 20,
+            right: 20,
+            top: 0,
+            transform: [{ translateY: toastAnim }],
+            zIndex: 9999
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: "#DC2626",
+              padding: 14,
+              borderRadius: 5,
+              alignItems: "center",
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: 6 },
+              shadowOpacity: 0.25,
+              shadowRadius: 12,
+              elevation: 10
+            }}
+          >
+            <Text style={{ color: "#fff", fontWeight: "400", fontSize: 14 }}>
+              {toastMessage}
+            </Text>
+          </View>
+        </Animated.View>
+      )}
     </View>
   );
 }

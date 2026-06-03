@@ -32,7 +32,7 @@ export default function HomeScreen() {
     ).start(() => {
       navigationTimer = setTimeout(() => {
         router.push("/setup");
-      }, 3000);
+      }, 2000);
     });
 
     return () => {
@@ -129,7 +129,9 @@ export default function HomeScreen() {
           style={{ width: 220, height: 50 }}
           contentFit="contain"
         /> */}
-        <Text className="font-orelega-one text-white text-[80px]">Energo</Text>
+        <Text className="font-orelega-one text-white text-[50px]">
+          Same-Charge
+        </Text>
       </View>
     </SafeAreaView>
   );
@@ -148,8 +150,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    // Full height so skewed stripes don't leave gaps at edges
-    height: 100,
+    height: height * 0.55 + width * 0.4,
     overflow: "hidden",
     zIndex: 10
   },
@@ -158,10 +159,9 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: 100,
+    height: height * 0.55 + width * 0.4,
     overflow: "hidden",
     zIndex: 10,
-    // Flip the panel so stripes mirror top correctly
     transform: [{ scaleX: -1 }]
   },
   stripe: {

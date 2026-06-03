@@ -906,7 +906,7 @@ export default function DashboardScreen() {
                   edges={["top", "bottom"]}
                 >
                   <Text style={styles.drawerTitle} className="font-orelega-one">
-                    Energo
+                    Same Charge
                   </Text>
                   <View style={styles.drawerList}>
                     <TouchableOpacity
@@ -1111,7 +1111,7 @@ export default function DashboardScreen() {
                   style={styles.langHeaderTitle}
                   className="font-orelega-one"
                 >
-                  Energo
+                  Same Charge
                 </Text>
                 <TouchableOpacity
                   style={styles.langCloseBtn}
@@ -1186,7 +1186,8 @@ export default function DashboardScreen() {
             {!isScanningSuccess ? (
               <View style={styles.scannerMainArea}>
                 <Text style={styles.scannerInstructions}>
-                  Align the QR code on the Energo station inside the square box
+                  Align the QR code on the Same-Charge station inside the square
+                  box
                 </Text>
                 <View style={styles.scanTargetFrame}>
                   <View
