@@ -91,11 +91,11 @@ export default function AccountOpeningScreen() {
     isSigningIn && activeProvider === provider;
 
   return (
-    <View className="flex-1 bg-white">
+    <View className="flex-1 bg-[#050505]">
       <Stack.Screen options={{ headerShown: false }} />
       <StatusBar style="light" />
 
-      <View className="bg-emerald-500">
+      <View className="bg-[#050505] border-b border-white/10">
         <SafeAreaView edges={["top"]} className="pb-3 pt-3">
           <View className="flex-row items-center justify-between px-2 h-12">
             <TouchableOpacity
@@ -103,9 +103,9 @@ export default function AccountOpeningScreen() {
               className="w-10 h-10 justify-center items-center"
               activeOpacity={0.7}
             >
-              <Ionicons name="chevron-back" size={24} color="#fff" />
+              <Ionicons name="chevron-back" size={24} color="#00ff88" />
             </TouchableOpacity>
-            <Text className="text-white text-[22px] font-geist-bold">
+            <Text className="text-[#00ff88] text-[22px] font-geist-bold">
               Same Charge
             </Text>
             <View className="w-10" />
@@ -114,10 +114,10 @@ export default function AccountOpeningScreen() {
       </View>
 
       <ScrollView className="px-6 pb-10" showsVerticalScrollIndicator={false}>
-        <Text className="text-[26px] font-geist font-medium text-slate-800 mt-8 text-center">
+        <Text className="text-[26px] font-geist font-medium text-white mt-8 text-center">
           Hi
         </Text>
-        <Text className="text-[18px] font-geist font-light text-slate-500 mt-2 text-center">
+        <Text className="text-[18px] font-geist font-light text-white/60 mt-2 text-center">
           Join Same-Charge with your social account
         </Text>
 
@@ -126,21 +126,21 @@ export default function AccountOpeningScreen() {
             style={{
               shadowColor: "#000",
               shadowOffset: { width: 0, height: 1 },
-              shadowOpacity: 0.05,
+              shadowOpacity: 0.1,
               shadowRadius: 2,
               elevation: 1
             }}
-            className="flex-row gap-4 items-center px-4 bg-[#e6f9e7] h-[52px] rounded my-1.5"
+            className="flex-row gap-4 items-center px-4 bg-neutral-900 border border-white/10 h-[52px] rounded my-1.5"
             onPress={() => handleSocialSignIn("Google")}
             activeOpacity={0.8}
             disabled={isSigningIn}
           >
             {isProviderLoading("Google") ? (
-              <ActivityIndicator color="#10B981" style={{ marginRight: 8 }} />
+              <ActivityIndicator color="#00ff88" style={{ marginRight: 8 }} />
             ) : (
               <Image source={google} style={{ width: 20, height: 20 }} alt="" />
             )}
-            <Text className="text-base font-geist-medium text-slate-800">
+            <Text className="text-base font-geist-medium text-white">
               Sign-in with Google
             </Text>
           </TouchableOpacity>
@@ -149,26 +149,26 @@ export default function AccountOpeningScreen() {
             style={{
               shadowColor: "#000",
               shadowOffset: { width: 0, height: 1 },
-              shadowOpacity: 0.05,
+              shadowOpacity: 0.1,
               shadowRadius: 2,
               elevation: 1
             }}
-            className="flex-row items-center px-4 bg-[#e6f9e7] h-[52px] rounded my-1.5"
+            className="flex-row items-center px-4 bg-neutral-900 border border-white/10 h-[52px] rounded my-1.5"
             onPress={() => handleSocialSignIn("Facebook")}
             activeOpacity={0.8}
             disabled={isSigningIn}
           >
             {isProviderLoading("Facebook") ? (
-              <ActivityIndicator color="#4267B2" style={{ marginRight: 12 }} />
+              <ActivityIndicator color="#00b4ff" style={{ marginRight: 12 }} />
             ) : (
               <FontAwesome
                 name="facebook"
                 size={20}
-                color="#4267B2"
+                color="#00b4ff"
                 className="mr-3"
               />
             )}
-            <Text className="text-base font-geist-medium text-slate-800">
+            <Text className="text-base font-geist-medium text-white">
               Sign-in with Facebook
             </Text>
           </TouchableOpacity>
@@ -177,80 +177,80 @@ export default function AccountOpeningScreen() {
             style={{
               shadowColor: "#000",
               shadowOffset: { width: 0, height: 1 },
-              shadowOpacity: 0.05,
+              shadowOpacity: 0.1,
               shadowRadius: 2,
               elevation: 1
             }}
-            className="flex-row items-center px-4 bg-[#e6f9e7] h-[52px] rounded my-1.5"
+            className="flex-row items-center px-4 bg-neutral-900 border border-white/10 h-[52px] rounded my-1.5"
             onPress={() => handleSocialSignIn("Apple")}
             activeOpacity={0.8}
             disabled={isSigningIn}
           >
             {isProviderLoading("Apple") ? (
-              <ActivityIndicator color="#000" style={{ marginRight: 12 }} />
+              <ActivityIndicator color="#ffffff" style={{ marginRight: 12 }} />
             ) : (
               <FontAwesome
                 name="apple"
                 size={20}
-                color="black"
+                color="white"
                 className="mr-3"
               />
             )}
-            <Text className="text-base font-geist-medium text-slate-800">
+            <Text className="text-base font-geist-medium text-white">
               Sign-in with Apple
             </Text>
           </TouchableOpacity>
         </View>
 
-        <Text className="text-[18px] font-geist font-light text-slate-500 my-4">
+        <Text className="text-[18px] font-geist font-light text-white/60 my-4">
           Or sign-in with
         </Text>
 
         <View className="w-full">
           <TouchableOpacity
-            className="flex-row items-center justify-between bg-emerald-500 h-[52px] rounded-full px-5 my-1.5 "
+            className="flex-row items-center justify-between bg-[#00ff88] h-[52px] rounded-full px-5 my-1.5 "
             onPress={() => handlePhoneOrEmail("/signin-phone")}
             activeOpacity={0.85}
             disabled={isSigningIn}
           >
             <View className="flex-row items-center">
-              <Ionicons name="phone-portrait-outline" size={20} color="#fff" />
-              <Text className="text-base font-geist-bold text-white font-semibold ml-3">
+              <Ionicons name="phone-portrait-outline" size={20} color="#000" />
+              <Text className="text-base font-geist-bold text-black font-semibold ml-3">
                 Phone
               </Text>
             </View>
-            <Ionicons name="arrow-forward" size={20} color="#fff" />
+            <Ionicons name="arrow-forward" size={20} color="#000" />
           </TouchableOpacity>
 
           <TouchableOpacity
-            className="flex-row items-center justify-between bg-emerald-500 h-[52px] rounded-full px-5 my-1.5 "
+            className="flex-row items-center justify-between bg-[#00ff88] h-[52px] rounded-full px-5 my-1.5 "
             onPress={() => handlePhoneOrEmail("/signin-email")}
             activeOpacity={0.85}
             disabled={isSigningIn}
           >
             <View className="flex-row items-center">
-              <Ionicons name="mail-outline" size={20} color="#fff" />
-              <Text className="text-base font-geist-bold text-white font-semibold ml-3">
+              <Ionicons name="mail-outline" size={20} color="#000" />
+              <Text className="text-base font-geist-bold text-black font-semibold ml-3">
                 Email
               </Text>
             </View>
-            <Ionicons name="arrow-forward" size={20} color="#fff" />
+            <Ionicons name="arrow-forward" size={20} color="#000" />
           </TouchableOpacity>
         </View>
 
-        <Text className="text-[17px] font-geist text-center font-light text-slate-400 mt-8 mb-2">
+        <Text className="text-[17px] font-geist text-center font-light text-white/40 mt-8 mb-2">
           Select preferable language
         </Text>
         <View className="flex items-center">
           <TouchableOpacity
-            className="flex-row items-center justify-center bg-slate-50 px-4 py-3 rounded-full border border-slate-200"
+            className="flex-row items-center justify-center bg-neutral-900 px-4 py-3 rounded-full border border-white/10"
             activeOpacity={0.7}
           >
-            <Ionicons name="globe-outline" size={18} color="#10B981" />
-            <Text className="text-[15px] font-geist  text-slate-800 mx-2">
+            <Ionicons name="globe-outline" size={18} color="#00ff88" />
+            <Text className="text-[15px] font-geist text-white mx-2">
               {selectedLanguage}
             </Text>
-            <Ionicons name="chevron-down" size={14} color="black" />
+            <Ionicons name="chevron-down" size={14} color="white" />
           </TouchableOpacity>
         </View>
 
@@ -260,17 +260,17 @@ export default function AccountOpeningScreen() {
           activeOpacity={0.8}
         >
           <View
-            className={`w-5 h-5 rounded-md justify-center items-center mr-3 mt-0.5 ${agreed ? "bg-emerald-500 border-emerald-500" : "border-[1.5px] border-slate-300"}`}
+            className={`w-5 h-5 rounded-md justify-center items-center mr-3 mt-0.5 ${agreed ? "bg-[#00ff88] border-[#00ff88]" : "border-[1.5px] border-white/30"}`}
           >
-            {agreed && <Ionicons name="checkmark" size={14} color="#fff" />}
+            {agreed && <Ionicons name="checkmark" size={14} color="#000" />}
           </View>
-          <Text className="flex-1 text-[16px] font-geist text-slate-500 leading-5">
+          <Text className="flex-1 text-[16px] font-geist text-white/60 leading-5">
             I agree to Same-Charge{" "}
-            <Text className="text-emerald-500 font-light">
+            <Text className="text-[#00ff88] font-light">
               Terms & Conditions
             </Text>{" "}
             and{" "}
-            <Text className="text-emerald-500 font-light">Privacy Policy</Text>
+            <Text className="text-[#00ff88] font-light">Privacy Policy</Text>
           </Text>
         </TouchableOpacity>
       </ScrollView>

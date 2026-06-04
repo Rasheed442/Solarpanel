@@ -654,13 +654,13 @@ export default function DashboardScreen() {
                 {
                   left: station.x - 22,
                   top: station.y - 22,
-                  backgroundColor: station.available > 0 ? "#10B981" : "#EF4444"
+                  backgroundColor: station.available > 0 ? "#00ff88" : "#ff4d4d"
                 }
               ]}
               activeOpacity={0.8}
               onPress={() => showStationCard(station)}
             >
-              <MaterialCommunityIcons name="qrcode" size={20} color="#fff" />
+              <MaterialCommunityIcons name="qrcode" size={20} color={station.available > 0 ? "#000000" : "#ffffff"} />
             </TouchableOpacity>
           ))}
         </Animated.View>
@@ -704,11 +704,11 @@ export default function DashboardScreen() {
               style={[
                 styles.stationMarkerPin,
                 {
-                  backgroundColor: station.available > 0 ? "#10B981" : "#EF4444"
+                  backgroundColor: station.available > 0 ? "#00ff88" : "#ff4d4d"
                 }
               ]}
             >
-              <MaterialCommunityIcons name="qrcode" size={16} color="#fff" />
+              <MaterialCommunityIcons name="qrcode" size={16} color={station.available > 0 ? "#000000" : "#ffffff"} />
             </View>
           </Marker>
         ))}
@@ -728,14 +728,14 @@ export default function DashboardScreen() {
       <View style={styles.controlsOverlay} pointerEvents="box-none">
         {!isDrawerOpen && (
           <TouchableOpacity style={styles.menuBtn} onPress={openDrawer}>
-            <Ionicons name="menu" size={24} color="black" />
+            <Ionicons name="menu" size={24} color="#00ff88" />
           </TouchableOpacity>
         )}
 
         {!isDrawerOpen && (
           <>
             <TouchableOpacity style={styles.searchBtn}>
-              <Ionicons name="search" size={22} color="black" />
+              <Ionicons name="search" size={22} color="#00ff88" />
             </TouchableOpacity>
 
             <View style={styles.bottomRightGroup} pointerEvents="box-none">
@@ -749,14 +749,14 @@ export default function DashboardScreen() {
                 <Ionicons
                   name="funnel"
                   size={20}
-                  color={activeFilter === "available" ? "#fff" : "black"}
+                  color={activeFilter === "available" ? "#000000" : "#ffffff"}
                 />
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.roundBtn}
                 onPress={handleGPSRecenter}
               >
-                <Ionicons name="locate" size={20} color="black" />
+                <Ionicons name="locate" size={20} color="#ffffff" />
               </TouchableOpacity>
             </View>
 
@@ -781,7 +781,7 @@ export default function DashboardScreen() {
                     style={styles.closeCardBtn}
                     onPress={hideStationCard}
                   >
-                    <Ionicons name="close" size={20} color="#6B7280" />
+                    <Ionicons name="close" size={20} color="rgba(255,255,255,0.6)" />
                   </TouchableOpacity>
                 </View>
                 <View style={styles.cardDivider} />
@@ -792,7 +792,7 @@ export default function DashboardScreen() {
                       <Ionicons
                         name="battery-charging"
                         size={22}
-                        color="#10B981"
+                        color="#00ff88"
                       />
                       <Text style={styles.powerBankCountText}>
                         {selectedStation.available}
@@ -820,10 +820,10 @@ export default function DashboardScreen() {
                             `${(selectedStation.available / selectedStation.total) * 100}%` as any,
                           backgroundColor:
                             selectedStation.available > 4
-                              ? "#10B981"
+                              ? "#00ff88"
                               : selectedStation.available > 0
-                                ? "#F59E0B"
-                                : "#EF4444"
+                                ? "#ffaa00"
+                                : "#ff4d4d"
                         }
                       ]}
                     />
@@ -918,7 +918,7 @@ export default function DashboardScreen() {
                         <Ionicons
                           name="person-outline"
                           size={22}
-                          color="#10B981"
+                          color="#00ff88"
                         />
                         <Text style={styles.drawerItemText}>Account</Text>
                       </View>
@@ -937,7 +937,7 @@ export default function DashboardScreen() {
                         <Ionicons
                           name="card-outline"
                           size={22}
-                          color="#10B981"
+                          color="#00ff88"
                         />
                         <Text style={styles.drawerItemText}>Passes</Text>
                       </View>
@@ -956,7 +956,7 @@ export default function DashboardScreen() {
                         <Ionicons
                           name="share-social-outline"
                           size={22}
-                          color="#10B981"
+                          color="#00ff88"
                         />
                         <Text style={styles.drawerItemText}>
                           Referral Reward
@@ -977,7 +977,7 @@ export default function DashboardScreen() {
                         <Ionicons
                           name="help-circle-outline"
                           size={22}
-                          color="#10B981"
+                          color="#00ff88"
                         />
                         <Text style={styles.drawerItemText}>Help & Legal</Text>
                       </View>
@@ -997,12 +997,12 @@ export default function DashboardScreen() {
                       <Ionicons
                         name="globe-outline"
                         size={18}
-                        color="#10B981"
+                        color="#00ff88"
                       />
                       <Text style={styles.languageText}>
                         {selectedLanguage}
                       </Text>
-                      <Ionicons name="chevron-down" size={14} color="black" />
+                      <Ionicons name="chevron-down" size={14} color="white" />
                     </TouchableOpacity>
                   </View>
                 </SafeAreaView>
@@ -1018,9 +1018,9 @@ export default function DashboardScreen() {
                       activeOpacity={0.7}
                       style={styles.accountBackBtn}
                     >
-                      <Ionicons name="chevron-back" size={22} color="#1F2937" />
+                      <Ionicons name="chevron-back" size={22} color="white" />
                     </TouchableOpacity>
-                    <Text className="font-medium text-2xl">Account</Text>
+                    <Text className="font-medium text-2xl text-white">Account</Text>
                   </View>
                   <View style={styles.drawerList}>
                     {[
@@ -1049,7 +1049,7 @@ export default function DashboardScreen() {
                             <Ionicons
                               name={item.icon}
                               size={18}
-                              color="#10B981"
+                              color="#00ff88"
                             />
                           </View>
                           <Text style={styles.drawerItemText}>
@@ -1073,12 +1073,12 @@ export default function DashboardScreen() {
                       <Ionicons
                         name="globe-outline"
                         size={18}
-                        color="#10B981"
+                        color="#00ff88"
                       />
                       <Text style={styles.languageText}>
                         {selectedLanguage}
                       </Text>
-                      <Ionicons name="chevron-down" size={14} color="black" />
+                      <Ionicons name="chevron-down" size={14} color="white" />
                     </TouchableOpacity>
                   </View>
                 </SafeAreaView>
@@ -1249,7 +1249,7 @@ export default function DashboardScreen() {
             ) : (
               <View style={styles.successScanContainer}>
                 <View style={styles.successCheckCircle}>
-                  <Ionicons name="checkmark-sharp" size={60} color="#10B981" />
+                  <Ionicons name="checkmark-sharp" size={60} color="#00ff88" />
                 </View>
                 <Text style={styles.successMainTitle}>Rental Confirmed!</Text>
                 <Text style={styles.successSubtext}>
@@ -1265,29 +1265,29 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F4F3F0" },
+  container: { flex: 1, backgroundColor: "#050505" },
   mapContainer: { width: MAP_SIZE, height: MAP_SIZE, position: "absolute" },
-  mapBase: { ...StyleSheet.absoluteFillObject, backgroundColor: "#F4F3F0" },
-  park: { position: "absolute", backgroundColor: "#E2F0D9", borderRadius: 12 },
-  water: { position: "absolute", backgroundColor: "#D2E5FC", borderRadius: 8 },
+  mapBase: { ...StyleSheet.absoluteFillObject, backgroundColor: "#090d16" },
+  park: { position: "absolute", backgroundColor: "#0d251d", borderRadius: 12 },
+  water: { position: "absolute", backgroundColor: "#0d2d44", borderRadius: 8 },
   building: {
     position: "absolute",
-    backgroundColor: "#EAE9E6",
+    backgroundColor: "#131b2c",
     borderWidth: 1,
-    borderColor: "#E0DFDC",
+    borderColor: "#1b2336",
     borderRadius: 6
   },
   road: {
     position: "absolute",
-    backgroundColor: "#FFFFFF",
-    borderColor: "#E5E7EB",
+    backgroundColor: "#1b2336",
+    borderColor: "#25304a",
     borderWidth: 1
   },
   roadName: {
     position: "absolute",
     fontSize: 9,
     fontFamily: "Geist Medium",
-    color: "#9CA3AF",
+    color: "#5c6f84",
     textTransform: "uppercase"
   },
   landmarkLabel: {
@@ -1295,7 +1295,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontFamily: "Geist-Bold",
     fontWeight: "bold",
-    color: "#6B7280",
+    color: "#8e9cb2",
     textAlign: "center",
     maxWidth: 120
   },
@@ -1320,15 +1320,15 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: "rgba(33,150,243,0.35)"
+    backgroundColor: "rgba(0, 255, 136, 0.3)"
   },
   userDot: {
     width: 14,
     height: 14,
     borderRadius: 7,
-    backgroundColor: "#2196F3",
+    backgroundColor: "#00ff88",
     borderWidth: 2,
-    borderColor: "#fff",
+    borderColor: "#050505",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.2,
@@ -1343,7 +1343,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 3,
-    borderColor: "#fff",
+    borderColor: "#050505",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.22,
@@ -1357,7 +1357,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 3,
-    borderColor: "#fff",
+    borderColor: "#050505",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.22,
@@ -1372,7 +1372,9 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: "#fff",
+    backgroundColor: "#1a1a1a",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
     justifyContent: "center",
     alignItems: "center",
     shadowColor: "#000",
@@ -1388,7 +1390,9 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: "#fff",
+    backgroundColor: "#1a1a1a",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
     justifyContent: "center",
     alignItems: "center",
     shadowColor: "#000",
@@ -1407,7 +1411,9 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: "#fff",
+    backgroundColor: "#1a1a1a",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
     justifyContent: "center",
     alignItems: "center",
     marginVertical: 6,
@@ -1417,7 +1423,7 @@ const styles = StyleSheet.create({
     shadowRadius: 5,
     elevation: 4
   },
-  roundBtnActive: { backgroundColor: "#10B981" },
+  roundBtnActive: { backgroundColor: "#00ff88" },
   rentButtonContainer: {
     position: "absolute",
     bottom: 24,
@@ -1432,13 +1438,13 @@ const styles = StyleSheet.create({
     width: 76,
     height: 76,
     borderRadius: 38,
-    backgroundColor: "rgba(16,185,129,0.45)"
+    backgroundColor: "rgba(0, 255, 136, 0.45)"
   },
   rentBtnInner: {
     width: 76,
     height: 76,
     borderRadius: 38,
-    backgroundColor: "#10B981",
+    backgroundColor: "#00ff88",
     justifyContent: "center",
     alignItems: "center",
     shadowColor: "#000",
@@ -1448,7 +1454,7 @@ const styles = StyleSheet.create({
     elevation: 5
   },
   rentText: {
-    color: "#fff",
+    color: "#000000",
     fontSize: 13,
     fontFamily: "Geist Bold",
     fontWeight: "bold",
@@ -1459,7 +1465,9 @@ const styles = StyleSheet.create({
     bottom: 136,
     left: 16,
     right: 16,
-    backgroundColor: "#fff",
+    backgroundColor: "rgba(20, 20, 20, 0.95)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
     borderRadius: 18,
     padding: 18,
     shadowColor: "#000",
@@ -1478,23 +1486,23 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontFamily: "Geist Bold",
     fontWeight: "700",
-    color: "#1F2937"
+    color: "#ffffff"
   },
   stationDistance: {
     fontSize: 13,
     fontFamily: "Geist",
-    color: "#6B7280",
+    color: "rgba(255, 255, 255, 0.6)",
     marginTop: 2
   },
   closeCardBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
     justifyContent: "center",
     alignItems: "center"
   },
-  cardDivider: { height: 1, backgroundColor: "#E5E7EB", marginVertical: 12 },
+  cardDivider: { height: 1, backgroundColor: "rgba(255, 255, 255, 0.08)", marginVertical: 12 },
   cardInfoRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -1504,7 +1512,7 @@ const styles = StyleSheet.create({
   infoLabel: {
     fontSize: 11,
     fontFamily: "Geist Medium",
-    color: "#9CA3AF",
+    color: "rgba(255, 255, 255, 0.4)",
     textTransform: "uppercase"
   },
   powerBankCountRow: {
@@ -1516,37 +1524,37 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontFamily: "Geist Bold",
     fontWeight: "700",
-    color: "#1F2937",
+    color: "#ffffff",
     marginLeft: 6
   },
-  powerBankTotal: { fontSize: 14, fontFamily: "Geist", color: "#9CA3AF" },
+  powerBankTotal: { fontSize: 14, fontFamily: "Geist", color: "rgba(255, 255, 255, 0.4)" },
   priceText: {
     fontSize: 20,
     fontFamily: "Geist Bold",
     fontWeight: "700",
-    color: "#10B981",
+    color: "#00ff88",
     marginTop: 6
   },
   progressContainer: { marginTop: 14, marginBottom: 8 },
   progressBarBg: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: "#E5E7EB",
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
     overflow: "hidden"
   },
   progressBarFill: { height: "100%", borderRadius: 3 },
   portsRow: { flexDirection: "row", marginTop: 12 },
   portPill: {
-    backgroundColor: "#F3F4F6",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
     marginRight: 8
   },
-  portText: { fontSize: 11, fontFamily: "Geist Medium", color: "#4B5563" },
+  portText: { fontSize: 11, fontFamily: "Geist Medium", color: "rgba(255, 255, 255, 0.7)" },
   drawerBackdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.4)"
+    backgroundColor: "rgba(0,0,0,0.7)"
   },
   // ── Squared drawer — no border radius ──
   drawerMenuContainer: {
@@ -1555,7 +1563,9 @@ const styles = StyleSheet.create({
     left: 0,
     bottom: 0,
     width: 290,
-    backgroundColor: "#fff",
+    backgroundColor: "rgba(10, 10, 10, 0.98)",
+    borderRightWidth: 1,
+    borderRightColor: "rgba(255, 255, 255, 0.08)",
     shadowColor: "#000",
     shadowOffset: { width: 4, height: 0 },
     shadowOpacity: 0.15,
@@ -1575,7 +1585,7 @@ const styles = StyleSheet.create({
   drawerTitle: {
     fontSize: 37,
     fontWeight: "bold",
-    color: "black",
+    color: "#00ff88",
     marginBottom: 40
   },
   drawerList: { flex: 1 },
@@ -1585,12 +1595,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 18
   },
-  drawerItemBorder: { borderBottomWidth: 1, borderBottomColor: "#F3F4F6" },
+  drawerItemBorder: { borderBottomWidth: 1, borderBottomColor: "rgba(255, 255, 255, 0.08)" },
   drawerItemLeft: { flexDirection: "row", alignItems: "center" },
   drawerItemText: {
     fontSize: 16,
     fontFamily: "Geist Medium",
-    color: "#1F2937",
+    color: "#ffffff",
     marginLeft: 16
   },
   accountPanelHeader: {
@@ -1602,7 +1612,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
     justifyContent: "center",
     alignItems: "center",
     marginRight: 12
@@ -1611,13 +1621,13 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontFamily: "Geist Bold",
     fontWeight: "200",
-    color: "#1F2937"
+    color: "#ffffff"
   },
   drawerSubIcon: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: "#F0FDF9",
+    backgroundColor: "rgba(0, 255, 136, 0.05)",
     justifyContent: "center",
     alignItems: "center",
     marginRight: 4
@@ -1626,18 +1636,18 @@ const styles = StyleSheet.create({
   languageSelector: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#F9FAFB",
+    backgroundColor: "rgba(255, 255, 255, 0.03)",
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 24,
     alignSelf: "flex-start",
     borderWidth: 1,
-    borderColor: "#E5E7EB"
+    borderColor: "rgba(255, 255, 255, 0.08)"
   },
   languageText: {
     fontSize: 14,
     fontFamily: "Geist Medium",
-    color: "#1F2937",
+    color: "#ffffff",
     marginHorizontal: 8
   },
   // ── Language sheet ──
@@ -1646,9 +1656,11 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: "#fff",
+    backgroundColor: "rgba(20, 20, 20, 0.95)",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
     maxHeight: "85%",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: -3 },
@@ -1660,7 +1672,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "#E5E7EB",
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
     alignSelf: "center",
     marginTop: 12,
     marginBottom: 4
@@ -1672,31 +1684,35 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 14
   },
-  langHeaderTitle: { fontSize: 28, fontWeight: "bold", color: "#10B981" },
+  langHeaderTitle: { fontSize: 28, fontWeight: "bold", color: "#00ff88" },
   langCloseBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
     justifyContent: "center",
     alignItems: "center"
   },
   langList: { paddingHorizontal: 16 },
   langItem: {
-    backgroundColor: "#E8F8F1",
+    backgroundColor: "rgba(255, 255, 255, 0.03)",
     borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
     paddingVertical: 18,
     paddingHorizontal: 20,
     marginBottom: 10
   },
-  langItemSelected: { backgroundColor: "#10B981" },
-  langItemText: { fontSize: 17, color: "#6B7280" },
-  langItemTextSelected: { color: "#fff", fontWeight: "600" },
+  langItemSelected: { backgroundColor: "#00ff88" },
+  langItemText: { fontSize: 17, color: "rgba(255, 255, 255, 0.6)" },
+  langItemTextSelected: { color: "#000000", fontWeight: "600" },
   toastBox: {
     position: "absolute",
     left: 16,
     right: 16,
-    backgroundColor: "#1F2937",
+    backgroundColor: "#121212",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
     borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 16,
@@ -1738,7 +1754,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32
   },
   scannerInstructions: {
-    color: "#E5E7EB",
+    color: "rgba(255, 255, 255, 0.7)",
     fontSize: 15,
     fontFamily: "Geist",
     textAlign: "center",
@@ -1756,33 +1772,33 @@ const styles = StyleSheet.create({
     position: "absolute",
     width: 24,
     height: 24,
-    borderColor: "#10B981"
+    borderColor: "#00ff88"
   },
   scanLaserLine: {
     width: "90%",
     height: 3,
-    backgroundColor: "#10B981",
+    backgroundColor: "#00ff88",
     position: "absolute",
     top: 15,
-    shadowColor: "#10B981",
+    shadowColor: "#00ff88",
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.8,
     shadowRadius: 4
   },
   simulateScanBtn: {
-    backgroundColor: "#10B981",
+    backgroundColor: "#00ff88",
     borderRadius: 28,
     paddingVertical: 14,
     paddingHorizontal: 28,
     marginTop: 64,
-    shadowColor: "#10B981",
+    shadowColor: "#00ff88",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 6,
     elevation: 4
   },
   simulateScanText: {
-    color: "#fff",
+    color: "#000000",
     fontSize: 15,
     fontFamily: "Geist Bold",
     fontWeight: "700"
@@ -1797,9 +1813,9 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: "rgba(16,185,129,0.15)",
+    backgroundColor: "rgba(0, 255, 136, 0.15)",
     borderWidth: 4,
-    borderColor: "#10B981",
+    borderColor: "#00ff88",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 28
@@ -1812,7 +1828,7 @@ const styles = StyleSheet.create({
     marginBottom: 12
   },
   successSubtext: {
-    color: "#9CA3AF",
+    color: "rgba(255, 255, 255, 0.6)",
     fontSize: 14,
     fontFamily: "Geist",
     textAlign: "center",

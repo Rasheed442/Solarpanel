@@ -64,11 +64,11 @@ export function CountryPickerModal({
       onRequestClose={handleClose}
     >
       <Pressable
-        className="flex-1 bg-black/25 justify-center px-5"
+        className="flex-1 bg-black/75 justify-center px-5"
         onPress={handleClose}
       >
         <Pressable
-          className="bg-white rounded-2xl overflow-hidden"
+          className="bg-[#121212] rounded-2xl overflow-hidden border border-white/10"
           style={[{ maxHeight: "78%" }, cardShadow]}
           onPress={(e) => e.stopPropagation()}
         >
@@ -76,13 +76,13 @@ export function CountryPickerModal({
             <TextInput
               value={search}
               onChangeText={setSearch}
-              placeholder="Search by country name or di..."
-              placeholderTextColor="#9CA3AF"
-              className="text-[16px] font-geist text-slate-800 pb-3"
+              placeholder="Search by country name or dial..."
+              placeholderTextColor="rgba(255,255,255,0.4)"
+              className="text-[16px] font-geist text-white pb-3"
               autoCorrect={false}
               autoCapitalize="none"
             />
-            <View className="h-px bg-slate-200" />
+            <View className="h-px bg-white/10" />
           </View>
 
           <FlatList
@@ -96,14 +96,14 @@ export function CountryPickerModal({
                 className="flex-row items-center px-5 py-3.5"
                 onPress={() => handleSelect(item)}
               >
-                <View className="w-10 h-10 rounded-full bg-slate-100 justify-center items-center mr-4">
+                <View className="w-10 h-10 rounded-full bg-white/5 justify-center items-center mr-4">
                   <Text className="text-[22px]">{countryCodeToFlag(item.iso2)}</Text>
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[16px] font-geist-bold text-slate-900">
+                  <Text className="text-[16px] font-geist-bold text-white">
                     {item.name}
                   </Text>
-                  <Text className="text-[14px] font-geist text-slate-400 mt-0.5">
+                  <Text className="text-[14px] font-geist text-white/50 mt-0.5">
                     {item.dialCode}
                   </Text>
                 </View>

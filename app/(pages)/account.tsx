@@ -23,7 +23,7 @@ export default function AccountScreen() {
   return (
     <View style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
 
       <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
         {/* Header */}
@@ -33,7 +33,7 @@ export default function AccountScreen() {
             onPress={() => router.back()}
             activeOpacity={0.7}
           >
-            <Ionicons name="chevron-back" size={24} color="#1F2937" />
+            <Ionicons name="chevron-back" size={24} color="#ffffff" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Account</Text>
           <View style={{ width: 40 }} />
@@ -52,7 +52,7 @@ export default function AccountScreen() {
             >
               <View style={styles.menuItemLeft}>
                 <View style={styles.iconContainer}>
-                  <Ionicons name={item.icon} size={20} color="#10B981" />
+                  <Ionicons name={item.icon} size={20} color="#00ff88" />
                 </View>
                 <Text style={styles.menuItemLabel}>{item.label}</Text>
               </View>
@@ -63,9 +63,9 @@ export default function AccountScreen() {
 
         <View style={styles.footer}>
           <TouchableOpacity style={styles.languageSelector} activeOpacity={0.7}>
-            <Ionicons name="globe-outline" size={18} color="#10B981" />
+            <Ionicons name="globe-outline" size={18} color="#00ff88" />
             <Text style={styles.languageText}>English</Text>
-            <Ionicons name="chevron-down" size={14} color="#1F2937" />
+            <Ionicons name="chevron-down" size={14} color="#ffffff" />
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -76,7 +76,7 @@ export default function AccountScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff"
+    backgroundColor: "#050505"
   },
   safeArea: {
     flex: 1
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontFamily: "Geist Bold",
     fontWeight: "400",
-    color: "#1F2937"
+    color: "#ffffff"
   },
   menuList: {
     marginTop: 12,
@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
   },
   menuItemBorder: {
     borderBottomWidth: 1,
-    borderBottomColor: "#F3F4F6"
+    borderBottomColor: "rgba(255, 255, 255, 0.08)"
   },
   menuItemLeft: {
     flexDirection: "row",
@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#F0FDF9",
+    backgroundColor: "rgba(0, 255, 136, 0.05)",
     justifyContent: "center",
     alignItems: "center",
     marginRight: 16
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   menuItemLabel: {
     fontSize: 16,
     fontFamily: "Geist Medium",
-    color: "#1F2937"
+    color: "#ffffff"
   },
   footer: {
     position: "absolute",
@@ -143,17 +143,17 @@ const styles = StyleSheet.create({
   languageSelector: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#F9FAFB",
+    backgroundColor: "rgba(255, 255, 255, 0.03)",
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: "#E5E7EB"
+    borderColor: "rgba(255, 255, 255, 0.08)"
   },
   languageText: {
     fontSize: 14,
     fontFamily: "Geist Medium",
-    color: "#1F2937",
+    color: "#ffffff",
     marginHorizontal: 8
   }
 });

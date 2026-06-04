@@ -158,7 +158,7 @@ export default Setup;
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: "#050505",
     justifyContent: "space-between",
     paddingBottom: 24
   },
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   skipText: {
     fontSize: 16,
     fontFamily: "Geist Bold",
-    color: "black",
+    color: "#00ff88",
     letterSpacing: 0.5
   },
   contentStage: {
@@ -184,7 +184,9 @@ const styles = StyleSheet.create({
     width: 280,
     height: 280,
     borderRadius: 140,
-    backgroundColor: "#E8E8E8",
+    backgroundColor: "rgba(255, 255, 255, 0.04)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden"
@@ -196,7 +198,7 @@ const styles = StyleSheet.create({
   descriptionText: {
     fontSize: 19,
     fontFamily: "Geist Medium",
-    color: "#1E293B",
+    color: "#ffffff",
     textAlign: "center",
     lineHeight: 28,
     marginTop: 40,
@@ -215,14 +217,14 @@ const styles = StyleSheet.create({
   },
   paginationDotActive: {
     width: 24,
-    backgroundColor: "black"
+    backgroundColor: "#00ff88"
   },
   paginationDotInactive: {
     width: 6,
-    backgroundColor: "#E5E7EB"
+    backgroundColor: "rgba(255, 255, 255, 0.2)"
   },
   bottomButton: {
-    backgroundColor: "black",
+    backgroundColor: "#00ff88",
     height: 56,
     borderRadius: 28,
     marginHorizontal: 24,
@@ -230,7 +232,7 @@ const styles = StyleSheet.create({
     alignItems: "center"
   },
   buttonText: {
-    color: "#fff",
+    color: "#000000",
     fontSize: 16,
     fontFamily: "Geist Bold",
     letterSpacing: 0.5

@@ -121,15 +121,9 @@ export default function HomeScreen() {
       {/* Logo */}
       <View
         style={styles.logoWrap}
-        className="bg-black rounded-full p-6 flex items-center text-center justify-center"
+        className="bg-neutral-900 border border-white/10 rounded-full p-6 flex items-center text-center justify-center"
       >
-        {/* <Image
-          source={logo}
-          alt="logo"
-          style={{ width: 220, height: 50 }}
-          contentFit="contain"
-        /> */}
-        <Text className="font-orelega-one text-white text-[50px]">
+        <Text className="font-orelega-one text-[#00ff88] text-[50px] text-center">
           Same-Charge
         </Text>
       </View>
@@ -140,7 +134,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: "#050505",
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden"
@@ -166,7 +160,7 @@ const styles = StyleSheet.create({
   },
   stripe: {
     position: "absolute",
-    backgroundColor: "black",
+    backgroundColor: "#00ff88",
     borderTopRightRadius: 30,
     borderTopLeftRadius: 30
   },
