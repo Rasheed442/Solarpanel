@@ -1,8 +1,19 @@
+import { CreatePasswordModal } from "@/components/create-password-modal";
+import { RentalFormModal } from "@/components/rental-form-modal";
+import { useAuth } from "@/contexts/auth-context";
+import {
+  fetchAvailableCabinets,
+  parseDeviceIdFromQr,
+  type AvailableCabinet,
+  type RentalFormData
+} from "@/lib/rental/unlock-powerbank";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { CameraView, useCameraPermissions } from "expo-camera";
 import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Animated,
   Dimensions,
   Modal,
@@ -43,7 +54,8 @@ const LANGUAGES = [
 ];
 
 interface Station {
-  id: number;
+  id: string;
+  deviceId: string;
   name: string;
   distance: string;
   available: number;
@@ -55,68 +67,89 @@ interface Station {
   lng: number;
 }
 
-const initialStations: Station[] = [
-  {
-    id: 1,
-    name: "Tian'an Kaifulai Shopping Center",
-    distance: "120m • 2 min walk",
-    available: 7,
-    total: 10,
-    price: "$1.50/hr",
-    x: 480,
-    y: 420,
-    lat: 39.9002,
-    lng: 116.397
-  },
-  {
-    id: 2,
-    name: "Quanjude Restaurant",
-    distance: "250m • 4 min walk",
-    available: 3,
-    total: 10,
-    price: "$1.50/hr",
-    x: 720,
-    y: 320,
-    lat: 39.9015,
-    lng: 116.401
-  },
-  {
-    id: 3,
-    name: "Zhengyang Bridge Station",
-    distance: "380m • 6 min walk",
-    available: 9,
-    total: 10,
-    price: "$1.20/hr",
-    x: 420,
-    y: 750,
-    lat: 39.897,
-    lng: 116.3955
-  },
-  {
-    id: 4,
-    name: "Miniso Qianmen St Branch",
-    distance: "510m • 8 min walk",
-    available: 0,
-    total: 10,
-    price: "$1.50/hr",
-    x: 280,
-    y: 840,
-    lat: 39.8955,
-    lng: 116.392
-  },
-  {
-    id: 5,
-    name: "Xindalu Station",
-    distance: "620m • 10 min walk",
-    available: 5,
-    total: 10,
-    price: "$1.50/hr",
-    x: 520,
-    y: 180,
-    lat: 39.903,
-    lng: 116.3985
+const DEFAULT_MAP_REGION = {
+  latitude: 6.6139,
+  longitude: 3.3582,
+  latitudeDelta: 0.08,
+  longitudeDelta: 0.08
+};
+
+function computeMapRegion(cabinets: AvailableCabinet[]) {
+  if (cabinets.length === 0) return DEFAULT_MAP_REGION;
+
+  const lats = cabinets.map((cabinet) => cabinet.latitude);
+  const lngs = cabinets.map((cabinet) => cabinet.longitude);
+  const minLat = Math.min(...lats);
+  const maxLat = Math.max(...lats);
+  const minLng = Math.min(...lngs);
+  const maxLng = Math.max(...lngs);
+
+  return {
+    latitude: (minLat + maxLat) / 2,
+    longitude: (minLng + maxLng) / 2,
+    latitudeDelta: Math.max((maxLat - minLat) * 1.5, 0.02),
+    longitudeDelta: Math.max((maxLng - minLng) * 1.5, 0.02)
+  };
+}
+
+function latLngToMapPosition(
+  latitude: number,
+  longitude: number,
+  bounds: {
+    minLat: number;
+    maxLat: number;
+    minLng: number;
+    maxLng: number;
   }
-];
+) {
+  const padding = 120;
+  const latRange = bounds.maxLat - bounds.minLat || 0.01;
+  const lngRange = bounds.maxLng - bounds.minLng || 0.01;
+
+  return {
+    x:
+      padding +
+      ((longitude - bounds.minLng) / lngRange) * (MAP_SIZE - padding * 2),
+    y:
+      padding +
+      ((bounds.maxLat - latitude) / latRange) * (MAP_SIZE - padding * 2)
+  };
+}
+
+function mapCabinetsToStations(cabinets: AvailableCabinet[]): Station[] {
+  if (cabinets.length === 0) return [];
+
+  const lats = cabinets.map((cabinet) => cabinet.latitude);
+  const lngs = cabinets.map((cabinet) => cabinet.longitude);
+  const bounds = {
+    minLat: Math.min(...lats),
+    maxLat: Math.max(...lats),
+    minLng: Math.min(...lngs),
+    maxLng: Math.max(...lngs)
+  };
+
+  return cabinets.map((cabinet) => {
+    const { x, y } = latLngToMapPosition(
+      cabinet.latitude,
+      cabinet.longitude,
+      bounds
+    );
+
+    return {
+      id: cabinet.id,
+      deviceId: cabinet.deviceId,
+      name: cabinet.address.split(",")[0]?.trim() || cabinet.address,
+      distance: `${cabinet.availableCount} available`,
+      available: cabinet.availableCount,
+      total: cabinet.availableCount,
+      price: "Scan to rent",
+      lat: cabinet.latitude,
+      lng: cabinet.longitude,
+      x,
+      y
+    };
+  });
+}
 
 const AnimatedTouchableOpacity =
   Animated.createAnimatedComponent(TouchableOpacity);
@@ -124,14 +157,29 @@ const AnimatedTouchableOpacity =
 export default function DashboardScreen() {
   const router = useRouter();
   const mapRef = useRef<any>(null);
+  const { user } = useAuth();
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const isProcessingScanRef = useRef(false);
 
   // ── State ────────────────────────────────────────────────────────────────
-  const [stationsList, setStationsList] = useState<Station[]>(initialStations);
+  const [stationsList, setStationsList] = useState<Station[]>([]);
+  const [mapRegion, setMapRegion] = useState(DEFAULT_MAP_REGION);
+  const [isLoadingStations, setIsLoadingStations] = useState(true);
   const [selectedStation, setSelectedStation] = useState<Station | null>(null);
   const [activeFilter, setActiveFilter] = useState<"all" | "available">("all");
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isScanningSuccess, setIsScanningSuccess] = useState(false);
+  const [isUnlocking, setIsUnlocking] = useState(false);
+  const [hasScanned, setHasScanned] = useState(false);
+  const [unlockedSlot, setUnlockedSlot] = useState<number | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [isRentalFormOpen, setIsRentalFormOpen] = useState(false);
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [scannedDeviceId, setScannedDeviceId] = useState<string | null>(null);
+  const [pendingRental, setPendingRental] = useState<RentalFormData | null>(
+    null
+  );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [drawerView, setDrawerView] = useState<"main" | "account">("main");
   const [isLanguageOpen, setIsLanguageOpen] = useState(false);
@@ -286,6 +334,30 @@ export default function DashboardScreen() {
     ]).start(() => setToastMessage(null));
   };
 
+  const loadAvailableStations = async () => {
+    setIsLoadingStations(true);
+    try {
+      const cabinets = await fetchAvailableCabinets();
+      const stations = mapCabinetsToStations(cabinets);
+      const region = computeMapRegion(cabinets);
+      setStationsList(stations);
+      setMapRegion(region);
+      mapRef.current?.animateToRegion(region, 600);
+    } catch (error) {
+      showToast(
+        error instanceof Error
+          ? error.message
+          : "Could not load available stations."
+      );
+    } finally {
+      setIsLoadingStations(false);
+    }
+  };
+
+  useEffect(() => {
+    loadAvailableStations();
+  }, []);
+
   // ── GPS recenter ─────────────────────────────────────────────────────────
   const handleGPSRecenter = () => {
     if (Platform.OS === "web") {
@@ -295,17 +367,9 @@ export default function DashboardScreen() {
         useNativeDriver: false
       }).start();
     } else {
-      mapRef.current?.animateToRegion(
-        {
-          latitude: 39.8995,
-          longitude: 116.3975,
-          latitudeDelta: 0.015,
-          longitudeDelta: 0.015
-        },
-        1000
-      );
+      mapRef.current?.animateToRegion(mapRegion, 1000);
     }
-    showToast("Centered map to current location");
+    showToast("Centered map on stations");
   };
 
   // ── Drawer ───────────────────────────────────────────────────────────────
@@ -434,7 +498,32 @@ export default function DashboardScreen() {
   };
 
   // ── Scanner ──────────────────────────────────────────────────────────────
-  const handleOpenScanner = () => {
+  const resetScannerState = () => {
+    setHasScanned(false);
+    setIsUnlocking(false);
+    setUnlockedSlot(null);
+    setScanError(null);
+    isProcessingScanRef.current = false;
+  };
+
+  const closeScanner = () => {
+    setIsScannerOpen(false);
+    setIsScanningSuccess(false);
+    resetScannerState();
+  };
+
+  const handleOpenScanner = async () => {
+    if (Platform.OS !== "web") {
+      if (!cameraPermission?.granted) {
+        const result = await requestCameraPermission();
+        if (!result.granted) {
+          showToast("Camera permission is required to scan station QR codes.");
+          return;
+        }
+      }
+    }
+
+    resetScannerState();
     setIsScannerOpen(true);
     setIsScanningSuccess(false);
   };
@@ -460,25 +549,86 @@ export default function DashboardScreen() {
     }
   }, [isScannerOpen]);
 
-  const handleSimulateScan = () => {
+  const handleUnlockSuccess = (slot: number) => {
     setIsScanningSuccess(true);
-    const targetId = selectedStation ? selectedStation.id : 1;
+    setUnlockedSlot(slot);
+    const targetDeviceId = selectedStation?.deviceId ?? scannedDeviceId;
     setStationsList((prev) =>
       prev.map((s) => {
-        if (s.id === targetId && s.available > 0) {
-          const updated = { ...s, available: s.available - 1 };
-          if (selectedStation?.id === s.id) setSelectedStation(updated);
+        if (targetDeviceId && s.deviceId === targetDeviceId && s.available > 0) {
+          const nextAvailable = s.available - 1;
+          const updated = {
+            ...s,
+            available: nextAvailable,
+            total: Math.max(s.total - 1, 0),
+            distance: `${nextAvailable} available`
+          };
+          if (selectedStation?.deviceId === s.deviceId) {
+            setSelectedStation(updated);
+          }
           return updated;
         }
         return s;
       })
     );
     setTimeout(() => {
-      setIsScannerOpen(false);
-      setIsScanningSuccess(false);
-      showToast("Scan successful! Unlocked power bank in slot #3.");
+      closeScanner();
+      showToast(`Scan successful! Unlocked power bank in slot #${slot}.`);
     }, 2200);
   };
+
+  const handleBarcodeScanned = ({ data }: { data: string }) => {
+    if (isProcessingScanRef.current || hasScanned || isScanningSuccess) {
+      return;
+    }
+
+    isProcessingScanRef.current = true;
+    setHasScanned(true);
+    setScanError(null);
+
+    const deviceId = parseDeviceIdFromQr(data);
+    if (!deviceId) {
+      isProcessingScanRef.current = false;
+      setHasScanned(false);
+      const message =
+        "Invalid QR code. Could not find a device ID in the scanned link.";
+      setScanError(message);
+      showToast(message);
+      return;
+    }
+
+    closeScanner();
+    setScannedDeviceId(deviceId);
+    setIsRentalFormOpen(true);
+    isProcessingScanRef.current = false;
+  };
+
+  const closeRentalFlow = () => {
+    setIsRentalFormOpen(false);
+    setIsPasswordModalOpen(false);
+    setScannedDeviceId(null);
+    setPendingRental(null);
+  };
+
+  const handleRentalFormContinue = (formData: RentalFormData) => {
+    setPendingRental(formData);
+    setIsRentalFormOpen(false);
+    setIsPasswordModalOpen(true);
+  };
+
+  const handlePasswordSuccess = (message: string) => {
+    showToast(message);
+    closeRentalFlow();
+  };
+
+  const handlePasswordError = (message: string) => {
+    showToast(message);
+  };
+
+  // Dev-only placeholder: faked a successful scan without a camera or backend.
+  // const handleSimulateScan = () => {
+  //   handleUnlockSuccess(3);
+  // };
 
   const filteredStations = stationsList.filter((s) =>
     activeFilter === "available" ? s.available > 0 : true
@@ -671,16 +821,14 @@ export default function DashboardScreen() {
       <MapView
         ref={mapRef}
         style={StyleSheet.absoluteFillObject}
-        initialRegion={{
-          latitude: 39.8995,
-          longitude: 116.3975,
-          latitudeDelta: 0.015,
-          longitudeDelta: 0.015
-        }}
+        initialRegion={mapRegion}
         showsUserLocation={false}
       >
         <Marker
-          coordinate={{ latitude: 39.8995, longitude: 116.3975 }}
+          coordinate={{
+            latitude: mapRegion.latitude,
+            longitude: mapRegion.longitude
+          }}
           anchor={{ x: 0.5, y: 0.5 }}
         >
           <View style={styles.userLocationMarkerContainer}>
@@ -723,6 +871,12 @@ export default function DashboardScreen() {
       <StatusBar style="dark" />
 
       {renderMap()}
+
+      {isLoadingStations ? (
+        <View style={styles.stationsLoadingOverlay} pointerEvents="none">
+          <ActivityIndicator size="large" color="#00ff88" />
+        </View>
+      ) : null}
 
       {/* ── Floating controls ── */}
       <View style={styles.controlsOverlay} pointerEvents="box-none">
@@ -1169,14 +1323,14 @@ export default function DashboardScreen() {
         visible={isScannerOpen}
         animationType="slide"
         transparent
-        onRequestClose={() => setIsScannerOpen(false)}
+        onRequestClose={closeScanner}
       >
         <View style={styles.scannerModalOverlay}>
           <SafeAreaView style={styles.scannerSafeArea}>
             <View style={styles.scannerHeader}>
               <TouchableOpacity
                 style={styles.scannerCloseBtn}
-                onPress={() => setIsScannerOpen(false)}
+                onPress={closeScanner}
               >
                 <Ionicons name="arrow-back" size={24} color="#fff" />
               </TouchableOpacity>
@@ -1190,6 +1344,22 @@ export default function DashboardScreen() {
                   box
                 </Text>
                 <View style={styles.scanTargetFrame}>
+                  {Platform.OS !== "web" ? (
+                    <CameraView
+                      style={styles.scannerCamera}
+                      facing="back"
+                      barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+                      onBarcodeScanned={
+                        hasScanned ? undefined : handleBarcodeScanned
+                      }
+                    />
+                  ) : (
+                    <View style={styles.scannerCameraFallback}>
+                      <Text style={styles.scannerCameraFallbackText}>
+                        QR scanning requires the mobile app on a physical device.
+                      </Text>
+                    </View>
+                  )}
                   <View
                     style={[
                       styles.cornerBracket,
@@ -1236,6 +1406,10 @@ export default function DashboardScreen() {
                     ]}
                   />
                 </View>
+                {scanError ? (
+                  <Text style={styles.scannerErrorText}>{scanError}</Text>
+                ) : null}
+                {/* Dev-only: simulate a scan without camera/backend
                 <TouchableOpacity
                   style={styles.simulateScanBtn}
                   activeOpacity={0.8}
@@ -1245,6 +1419,7 @@ export default function DashboardScreen() {
                     Simulate Successful QR Scan
                   </Text>
                 </TouchableOpacity>
+                */}
               </View>
             ) : (
               <View style={styles.successScanContainer}>
@@ -1253,19 +1428,52 @@ export default function DashboardScreen() {
                 </View>
                 <Text style={styles.successMainTitle}>Rental Confirmed!</Text>
                 <Text style={styles.successSubtext}>
-                  Please retrieve your power bank from slot #3 at the station
+                  Please retrieve your power bank from slot #
+                  {unlockedSlot ?? "—"} at the station
                 </Text>
               </View>
             )}
           </SafeAreaView>
         </View>
       </Modal>
+
+      {/* ── Rental form (after QR scan) ── */}
+      {scannedDeviceId ? (
+        <RentalFormModal
+          visible={isRentalFormOpen}
+          deviceId={scannedDeviceId}
+          initialFullName={user?.name}
+          initialEmail={user?.email}
+          onClose={closeRentalFlow}
+          onContinue={handleRentalFormContinue}
+        />
+      ) : null}
+
+      <CreatePasswordModal
+        visible={isPasswordModalOpen}
+        rentalData={pendingRental}
+        onClose={() => {
+          setIsPasswordModalOpen(false);
+          if (pendingRental) {
+            setIsRentalFormOpen(true);
+          }
+        }}
+        onSuccess={handlePasswordSuccess}
+        onError={handlePasswordError}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#050505" },
+  stationsLoadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(5, 5, 5, 0.35)",
+    zIndex: 2
+  },
   mapContainer: { width: MAP_SIZE, height: MAP_SIZE, position: "absolute" },
   mapBase: { ...StyleSheet.absoluteFillObject, backgroundColor: "#090d16" },
   park: { position: "absolute", backgroundColor: "#0d251d", borderRadius: 12 },
@@ -1738,9 +1946,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 16,
-    paddingVertical: 12
+    paddingVertical: 12,
+    marginTop:3,
   },
-  scannerCloseBtn: { padding: 8 },
+  scannerCloseBtn: { padding: 8},
   scannerTitle: {
     color: "#fff",
     fontSize: 18,
@@ -1766,7 +1975,48 @@ const styles = StyleSheet.create({
     height: 250,
     position: "relative",
     justifyContent: "center",
-    alignItems: "center"
+    alignItems: "center",
+    overflow: "hidden",
+    borderRadius: 12,
+    backgroundColor: "#111"
+  },
+  scannerCamera: {
+    ...StyleSheet.absoluteFillObject
+  },
+  scannerCameraFallback: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    backgroundColor: "#111"
+  },
+  scannerCameraFallbackText: {
+    color: "rgba(255, 255, 255, 0.6)",
+    fontSize: 13,
+    fontFamily: "Geist",
+    textAlign: "center",
+    lineHeight: 20
+  },
+  scannerLoadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0, 0, 0, 0.55)",
+    gap: 12
+  },
+  scannerLoadingText: {
+    color: "#fff",
+    fontSize: 14,
+    fontFamily: "Geist Medium"
+  },
+  scannerErrorText: {
+    color: "#ff6b6b",
+    fontSize: 14,
+    fontFamily: "Geist",
+    textAlign: "center",
+    lineHeight: 20,
+    marginTop: 24,
+    paddingHorizontal: 16
   },
   cornerBracket: {
     position: "absolute",
