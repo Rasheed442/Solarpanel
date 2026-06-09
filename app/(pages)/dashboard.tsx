@@ -1,15 +1,17 @@
-import { CreatePasswordModal } from "@/components/create-password-modal";
 import { RentalFormModal } from "@/components/rental-form-modal";
 import { useAuth } from "@/contexts/auth-context";
 import {
   fetchAvailableCabinets,
+  initRent,
   parseDeviceIdFromQr,
+  RentalApiError,
   type AvailableCabinet,
   type RentalFormData
 } from "@/lib/rental/unlock-powerbank";
+import { openPaymentCheckout } from "@/lib/rental/open-payment-checkout";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -156,8 +158,9 @@ const AnimatedTouchableOpacity =
 
 export default function DashboardScreen() {
   const router = useRouter();
+  const { openRental } = useLocalSearchParams<{ openRental?: string }>();
   const mapRef = useRef<any>(null);
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const isProcessingScanRef = useRef(false);
 
@@ -175,11 +178,8 @@ export default function DashboardScreen() {
   const [unlockedSlot, setUnlockedSlot] = useState<number | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [isRentalFormOpen, setIsRentalFormOpen] = useState(false);
-  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [scannedDeviceId, setScannedDeviceId] = useState<string | null>(null);
-  const [pendingRental, setPendingRental] = useState<RentalFormData | null>(
-    null
-  );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [drawerView, setDrawerView] = useState<"main" | "account">("main");
   const [isLanguageOpen, setIsLanguageOpen] = useState(false);
@@ -357,6 +357,13 @@ export default function DashboardScreen() {
   useEffect(() => {
     loadAvailableStations();
   }, []);
+
+  useEffect(() => {
+    if (openRental && user?.token) {
+      setScannedDeviceId(openRental);
+      setIsRentalFormOpen(true);
+    }
+  }, [openRental, user?.token]);
 
   // ── GPS recenter ─────────────────────────────────────────────────────────
   const handleGPSRecenter = () => {
@@ -605,24 +612,50 @@ export default function DashboardScreen() {
 
   const closeRentalFlow = () => {
     setIsRentalFormOpen(false);
-    setIsPasswordModalOpen(false);
     setScannedDeviceId(null);
-    setPendingRental(null);
+    setIsProcessingPayment(false);
   };
 
-  const handleRentalFormContinue = (formData: RentalFormData) => {
-    setPendingRental(formData);
-    setIsRentalFormOpen(false);
-    setIsPasswordModalOpen(true);
+  const handleRentalFormContinue = async (formData: RentalFormData) => {
+    if (!user?.token) {
+      showToast("Please sign in to continue with payment.");
+      return;
+    }
+
+    setIsProcessingPayment(true);
+    try {
+      const rentResult = await initRent(
+        {
+          deviceId: formData.deviceId,
+          email: formData.email,
+          hours: formData.duration.hours
+        },
+        user.token
+      );
+
+      setIsRentalFormOpen(false);
+      setIsProcessingPayment(false);
+
+      await openPaymentCheckout(rentResult.authorization_url);
+
+      showToast(
+        `Payment started. Reference: ${rentResult.reference}. Complete checkout to release your power bank.`
+      );
+      closeRentalFlow();
+    } catch (error) {
+      setIsProcessingPayment(false);
+      const message =
+        error instanceof RentalApiError
+          ? error.message
+          : "Could not start payment. Please try again.";
+      showToast(message);
+    }
   };
 
-  const handlePasswordSuccess = (message: string) => {
-    showToast(message);
-    closeRentalFlow();
-  };
-
-  const handlePasswordError = (message: string) => {
-    showToast(message);
+  const handleLogout = async () => {
+    closeDrawer();
+    await signOut();
+    router.replace("/accountopening");
   };
 
   // Dev-only placeholder: faked a successful scan without a camera or backend.
@@ -1141,6 +1174,22 @@ export default function DashboardScreen() {
                         color="#9CA3AF"
                       />
                     </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.drawerItem}
+                      activeOpacity={0.6}
+                      onPress={handleLogout}
+                    >
+                      <View style={styles.drawerItemLeft}>
+                        <Ionicons
+                          name="log-out-outline"
+                          size={22}
+                          color="#ff6b6b"
+                        />
+                        <Text style={[styles.drawerItemText, styles.logoutText]}>
+                          Logout
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
                   </View>
                   <View style={styles.drawerFooter}>
                     <TouchableOpacity
@@ -1442,25 +1491,30 @@ export default function DashboardScreen() {
         <RentalFormModal
           visible={isRentalFormOpen}
           deviceId={scannedDeviceId}
-          initialFullName={user?.name}
-          initialEmail={user?.email}
+          userName={user?.name}
+          userEmail={user?.email}
+          isSubmitting={isProcessingPayment}
           onClose={closeRentalFlow}
           onContinue={handleRentalFormContinue}
+          onSignInRequired={() => {
+            setIsRentalFormOpen(false);
+            router.push({
+              pathname: "/signin-email",
+              params: {
+                returnToRental: "1",
+                deviceId: scannedDeviceId
+              }
+            });
+          }}
         />
       ) : null}
 
-      <CreatePasswordModal
-        visible={isPasswordModalOpen}
-        rentalData={pendingRental}
-        onClose={() => {
-          setIsPasswordModalOpen(false);
-          if (pendingRental) {
-            setIsRentalFormOpen(true);
-          }
-        }}
-        onSuccess={handlePasswordSuccess}
-        onError={handlePasswordError}
-      />
+      {isProcessingPayment ? (
+        <View style={styles.paymentLoadingOverlay}>
+          <ActivityIndicator size="large" color="#00ff88" />
+          <Text style={styles.paymentLoadingText}>Starting payment...</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -1473,6 +1527,22 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "rgba(5, 5, 5, 0.35)",
     zIndex: 2
+  },
+  paymentLoadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0, 0, 0, 0.75)",
+    zIndex: 200,
+    gap: 12
+  },
+  paymentLoadingText: {
+    color: "#fff",
+    fontSize: 15,
+    fontFamily: "Geist Medium"
+  },
+  logoutText: {
+    color: "#ff6b6b"
   },
   mapContainer: { width: MAP_SIZE, height: MAP_SIZE, position: "absolute" },
   mapBase: { ...StyleSheet.absoluteFillObject, backgroundColor: "#090d16" },

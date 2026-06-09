@@ -46,7 +46,7 @@ export type RentalFormData = {
 };
 
 export type RentalFieldErrors = Partial<
-  Record<"fullName" | "email" | "phone" | "duration" | "form", string>
+  Record<"phone" | "duration" | "form", string>
 >;
 
 export type PasswordFieldErrors = Partial<
@@ -61,6 +61,10 @@ export type RegisterUserResponse = {
 export type InitRentResponse = {
   authorization_url: string;
   reference: string;
+};
+
+type InitRentApiResponse = InitRentResponse & {
+  authorizationUrl?: string;
 };
 
 type ApiErrorBody = {
@@ -138,10 +142,21 @@ async function apiGet<T>(path: string): Promise<T> {
   return parseJsonResponse<T>(response);
 }
 
-async function apiPost<T>(path: string, body: unknown): Promise<T> {
+async function apiPost<T>(
+  path: string,
+  body: unknown,
+  token?: string | null
+): Promise<T> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json"
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   const response = await fetch(`${getApiBaseUrl()}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify(body)
   });
 
@@ -215,14 +230,8 @@ export function validateRentalForm(
 ): RentalFieldErrors {
   const errors: RentalFieldErrors = {};
 
-  if (!data.fullName?.trim()) {
-    errors.fullName = "Please enter your full name.";
-  }
-
-  if (!data.email?.trim()) {
-    errors.email = "Please enter your email address.";
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())) {
-    errors.email = "Please enter a valid email address.";
+  if (!data.fullName?.trim() || !data.email?.trim()) {
+    errors.form = "Please sign in to continue with your rental.";
   }
 
   if (!data.phone?.trim()) {
@@ -277,22 +286,33 @@ export async function registerUser(payload: {
   return data;
 }
 
-export async function initRent(payload: {
-  deviceId: string;
-  email: string;
-  hours: number;
-}): Promise<InitRentResponse> {
-  const data = await apiPost<InitRentResponse>("/api/rent/init", {
-    deviceId: payload.deviceId,
-    email: payload.email.trim(),
-    hours: payload.hours
-  });
+export async function initRent(
+  payload: {
+    deviceId: string;
+    email: string;
+    hours: number;
+  },
+  token?: string | null
+): Promise<InitRentResponse> {
+  const data = await apiPost<InitRentApiResponse>(
+    "/api/rent/init",
+    {
+      deviceId: payload.deviceId,
+      email: payload.email.trim(),
+      hours: payload.hours
+    },
+    token
+  );
 
-  if (!data.authorization_url || !data.reference) {
+  const authorization_url =
+    data.authorization_url ?? data.authorizationUrl ?? "";
+  const reference = data.reference ?? "";
+
+  if (!authorization_url || !reference) {
     throw new RentalApiError(
       "Payment could not be started. Missing checkout details."
     );
   }
 
-  return data;
+  return { authorization_url, reference };
 }

@@ -1,4 +1,4 @@
-export type AuthProvider = "google" | "facebook" | "apple";
+export type AuthProvider = "google" | "facebook" | "apple" | "email";
 
 export type AuthUser = {
   id: string;
@@ -6,6 +6,8 @@ export type AuthUser = {
   name: string | null;
   photoUrl: string | null;
   provider: AuthProvider;
+  token?: string | null;
+  role?: string | null;
 };
 
 export type SignInResult =

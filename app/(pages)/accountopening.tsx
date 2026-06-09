@@ -207,7 +207,7 @@ export default function AccountOpeningScreen() {
         </Text>
 
         <View className="w-full">
-          <TouchableOpacity
+          {/* <TouchableOpacity
             className="flex-row items-center justify-between bg-[#00ff88] h-[52px] rounded-full px-5 my-1.5 "
             onPress={() => handlePhoneOrEmail("/signin-phone")}
             activeOpacity={0.85}
@@ -220,7 +220,7 @@ export default function AccountOpeningScreen() {
               </Text>
             </View>
             <Ionicons name="arrow-forward" size={20} color="#000" />
-          </TouchableOpacity>
+          </TouchableOpacity> */}
 
           <TouchableOpacity
             className="flex-row items-center justify-between bg-[#00ff88] h-[52px] rounded-full px-5 my-1.5 "
@@ -260,11 +260,11 @@ export default function AccountOpeningScreen() {
           activeOpacity={0.8}
         >
           <View
-            className={`w-5 h-5 rounded-md justify-center items-center mr-3 mt-0.5 ${agreed ? "bg-[#00ff88] border-[#00ff88]" : "border-[1.5px] border-white/30"}`}
+            className={`w-5 h-5 rounded-md justify-center items-center   ${agreed ? "bg-[#00ff88] border-[#00ff88]" : "border-[1.5px] border-white/30"}`}
           >
             {agreed && <Ionicons name="checkmark" size={14} color="#000" />}
           </View>
-          <Text className="flex-1 text-[16px] font-geist text-white/60 leading-5">
+          <Text className="text-center text-[16px] font-geist text-white/60">
             I agree to Same-Charge{" "}
             <Text className="text-[#00ff88] font-light">
               Terms & Conditions

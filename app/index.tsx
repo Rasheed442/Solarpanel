@@ -1,5 +1,6 @@
+import { useAuth } from "@/contexts/auth-context";
 import { Stack, useRouter } from "expo-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Animated, Dimensions, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -12,13 +13,14 @@ const EXTRA = width * 0.6;
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { user, isLoading } = useAuth();
   const animations = useRef(
     Array.from({ length: STRIPE_COUNT * 2 }, () => new Animated.Value(0))
   ).current;
+  const [animationComplete, setAnimationComplete] = useState(false);
+  const hasNavigated = useRef(false);
 
   useEffect(() => {
-    let navigationTimer: ReturnType<typeof setTimeout>;
-
     Animated.stagger(
       50,
       animations.map((anim) =>
@@ -30,15 +32,26 @@ export default function HomeScreen() {
         })
       )
     ).start(() => {
-      navigationTimer = setTimeout(() => {
-        router.push("/setup");
-      }, 2000);
+      setAnimationComplete(true);
     });
+  }, [animations]);
 
-    return () => {
-      clearTimeout(navigationTimer);
-    };
-  }, [animations, router]);
+  useEffect(() => {
+    if (isLoading || !animationComplete || hasNavigated.current) {
+      return;
+    }
+
+    hasNavigated.current = true;
+    const navigationTimer = setTimeout(() => {
+      if (user?.token) {
+        router.replace("/dashboard");
+      } else {
+        router.push("/setup");
+      }
+    }, 2000);
+
+    return () => clearTimeout(navigationTimer);
+  }, [animationComplete, isLoading, router, user?.token]);
 
   const stripeWidth = (width + EXTRA) / STRIPE_COUNT;
 

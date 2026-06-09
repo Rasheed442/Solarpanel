@@ -11,6 +11,7 @@ import {
   fetchGoogleProfile,
   mapAppleCredential
 } from "@/lib/auth/fetch-profile";
+import { loginWithEmail } from "@/lib/auth/login";
 import type { AuthUser, SignInResult } from "@/lib/auth/types";
 import * as AppleAuthentication from "expo-apple-authentication";
 import type { AuthSessionResult } from "expo-auth-session";
@@ -38,6 +39,7 @@ type AuthContextValue = {
   signInWithGoogle: () => Promise<SignInResult>;
   signInWithFacebook: () => Promise<SignInResult>;
   signInWithApple: () => Promise<SignInResult>;
+  signInWithEmail: (email: string, password: string) => Promise<SignInResult>;
   signOut: () => Promise<void>;
 };
 
@@ -304,6 +306,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [completeSignIn]);
 
+  const signInWithEmail = useCallback(
+    async (email: string, password: string): Promise<SignInResult> => {
+      setIsSigningIn(true);
+      try {
+        const data = await loginWithEmail({ email, password });
+
+        if (!data.token) {
+          return {
+            success: false,
+            error: "Sign-in failed. No token was returned."
+          };
+        }
+
+        return await completeSignIn({
+          id: data.userId ?? data.id ?? data.email,
+          email: data.email,
+          name: data.name,
+          photoUrl: null,
+          provider: "email",
+          token: data.token,
+          role: data.role ?? null
+        });
+      } catch (error) {
+        return {
+          success: false,
+          error:
+            error instanceof Error
+              ? error.message
+              : "Sign-in failed. Please try again."
+        };
+      } finally {
+        setIsSigningIn(false);
+      }
+    },
+    [completeSignIn]
+  );
+
   const signOut = useCallback(async () => {
     await persistUser(null);
     setUser(null);
@@ -317,6 +356,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signInWithGoogle,
       signInWithFacebook,
       signInWithApple,
+      signInWithEmail,
       signOut
     }),
     [
@@ -326,6 +366,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signInWithGoogle,
       signInWithFacebook,
       signInWithApple,
+      signInWithEmail,
       signOut
     ]
   );

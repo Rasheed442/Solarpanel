@@ -1,6 +1,7 @@
+import { useAuth } from "@/contexts/auth-context";
 import { Image } from "expo-image";
 import { Stack, useRouter } from "expo-router";
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Animated,
   StyleSheet,
@@ -41,6 +42,13 @@ const Setup = () => {
   const contentTranslateX = useRef(new Animated.Value(0)).current;
 
   const router = useRouter();
+  const { user, isLoading } = useAuth();
+
+  useEffect(() => {
+    if (!isLoading && user?.token) {
+      router.replace("/dashboard");
+    }
+  }, [isLoading, router, user?.token]);
 
   const handleSkip = () => {
     router.push("/accountopening");

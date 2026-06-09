@@ -27,10 +27,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 type RentalFormModalProps = {
   visible: boolean;
   deviceId: string;
-  initialFullName?: string | null;
-  initialEmail?: string | null;
+  userName?: string | null;
+  userEmail?: string | null;
+  isSubmitting?: boolean;
   onClose: () => void;
   onContinue: (data: RentalFormData) => void;
+  onSignInRequired?: () => void;
 };
 
 function formatCoordinates(latitude: number, longitude: number): string {
@@ -40,17 +42,17 @@ function formatCoordinates(latitude: number, longitude: number): string {
 export function RentalFormModal({
   visible,
   deviceId,
-  initialFullName,
-  initialEmail,
+  userName,
+  userEmail,
+  isSubmitting = false,
   onClose,
-  onContinue
+  onContinue,
+  onSignInRequired
 }: RentalFormModalProps) {
   const [cabinet, setCabinet] = useState<CabinetDetails | null>(null);
   const [isLoadingCabinet, setIsLoadingCabinet] = useState(false);
   const [cabinetError, setCabinetError] = useState<string | null>(null);
 
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [durations, setDurations] = useState<RentalDuration[]>([]);
   const [selectedDuration, setSelectedDuration] = useState<RentalDuration | null>(
@@ -92,19 +94,17 @@ export function RentalFormModal({
 
   useEffect(() => {
     if (visible && deviceId) {
-      setFullName(initialFullName ?? "");
-      setEmail(initialEmail ?? "");
       setPhone("");
       setFieldErrors({});
       setShowDurationPicker(false);
       loadCabinet();
     }
-  }, [visible, deviceId, initialFullName, initialEmail]);
+  }, [visible, deviceId, userName, userEmail]);
 
   const handleSubmit = () => {
     const errors = validateRentalForm({
-      fullName,
-      email,
+      fullName: userName ?? undefined,
+      email: userEmail ?? undefined,
       phone,
       duration: selectedDuration ?? undefined
     });
@@ -114,13 +114,13 @@ export function RentalFormModal({
       return;
     }
 
-    if (!selectedDuration) return;
+    if (!selectedDuration || !userName?.trim() || !userEmail?.trim()) return;
 
     setFieldErrors({});
     onContinue({
       deviceId: cabinet?.deviceId ?? deviceId,
-      fullName: fullName.trim(),
-      email: email.trim(),
+      fullName: userName.trim(),
+      email: userEmail.trim(),
       phone: phone.trim(),
       duration: selectedDuration
     });
@@ -245,36 +245,32 @@ export function RentalFormModal({
                 </View>
               ) : null}
 
-              <TextInput
-                style={[styles.input, fieldErrors.fullName && styles.inputError]}
-                value={fullName}
-                onChangeText={(value) => {
-                  setFullName(value);
-                  setFieldErrors((prev) => ({ ...prev, fullName: undefined }));
-                }}
-                placeholder="Full Name"
-                placeholderTextColor="rgba(255,255,255,0.35)"
-                autoCapitalize="words"
-              />
-              {fieldErrors.fullName ? (
-                <Text style={styles.fieldError}>{fieldErrors.fullName}</Text>
-              ) : null}
-
-              <TextInput
-                style={[styles.input, fieldErrors.email && styles.inputError]}
-                value={email}
-                onChangeText={(value) => {
-                  setEmail(value);
-                  setFieldErrors((prev) => ({ ...prev, email: undefined }));
-                }}
-                placeholder="Email Address"
-                placeholderTextColor="rgba(255,255,255,0.35)"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-              {fieldErrors.email ? (
-                <Text style={styles.fieldError}>{fieldErrors.email}</Text>
+              <Text style={styles.sectionLabel}>Your Account</Text>
+              {userName && userEmail ? (
+                <View style={styles.userCard}>
+                  <Text style={styles.userName}>{userName}</Text>
+                  <Text style={styles.userEmail}>{userEmail}</Text>
+                </View>
+              ) : (
+                <TouchableOpacity
+                  style={styles.userCardMissing}
+                  activeOpacity={0.8}
+                  onPress={onSignInRequired}
+                >
+                  <Ionicons
+                    name="log-in-outline"
+                    size={20}
+                    color="#ff6b6b"
+                    style={styles.userCardMissingIcon}
+                  />
+                  <Text style={styles.userCardMissingText}>
+                    Please sign in to rent a power bank.
+                  </Text>
+                  <Text style={styles.userCardMissingAction}>Tap to sign in</Text>
+                </TouchableOpacity>
+              )}
+              {fieldErrors.form ? (
+                <Text style={styles.fieldError}>{fieldErrors.form}</Text>
               ) : null}
 
               <TextInput
@@ -294,11 +290,20 @@ export function RentalFormModal({
               ) : null}
 
               <TouchableOpacity
-                style={styles.submitBtn}
+                style={[
+                  styles.submitBtn,
+                  (isSubmitting || !userName || !userEmail) &&
+                    styles.submitBtnDisabled
+                ]}
                 activeOpacity={0.85}
                 onPress={handleSubmit}
+                disabled={isSubmitting || !userName || !userEmail}
               >
-                <Text style={styles.submitBtnText}>Continue</Text>
+                {isSubmitting ? (
+                  <ActivityIndicator color="#000" />
+                ) : (
+                  <Text style={styles.submitBtnText}>Continue to Payment</Text>
+                )}
               </TouchableOpacity>
             </>
           ) : null}
@@ -480,6 +485,50 @@ const styles = StyleSheet.create({
     color: "#00ff88",
     fontFamily: "Geist Medium"
   },
+  userCard: {
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    backgroundColor: "rgba(255,255,255,0.04)"
+  },
+  userName: {
+    color: "#fff",
+    fontSize: 16,
+    fontFamily: "Geist Bold",
+    fontWeight: "700",
+    marginBottom: 4
+  },
+  userEmail: {
+    color: "rgba(255,255,255,0.6)",
+    fontSize: 14,
+    fontFamily: "Geist"
+  },
+  userCardMissing: {
+    borderWidth: 1,
+    borderColor: "rgba(255, 107, 107, 0.35)",
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    backgroundColor: "rgba(255, 107, 107, 0.08)",
+    alignItems: "center"
+  },
+  userCardMissingIcon: {
+    marginBottom: 8
+  },
+  userCardMissingText: {
+    color: "#ff6b6b",
+    fontSize: 14,
+    fontFamily: "Geist",
+    textAlign: "center"
+  },
+  userCardMissingAction: {
+    color: "#00ff88",
+    fontSize: 13,
+    fontFamily: "Geist Medium",
+    marginTop: 8
+  },
   input: {
     backgroundColor: "rgba(255,255,255,0.06)",
     borderRadius: 12,
@@ -510,6 +559,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginTop: 20
+  },
+  submitBtnDisabled: {
+    opacity: 0.7
   },
   submitBtnText: {
     color: "#000",
