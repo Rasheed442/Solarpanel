@@ -238,7 +238,17 @@ export default function AccountOpeningScreen() {
           </TouchableOpacity>
         </View>
 
-        <Text className="text-[17px] font-geist text-center font-light text-white/40 mt-8 mb-2">
+        <TouchableOpacity
+          onPress={() => router.push("/register")}
+          activeOpacity={0.8}
+          className="mt-6"
+        >
+          <Text className="text-center text-[16px] font-geist text-white/60">
+            Click-here to Register if you don't have a Same Charge account to get started
+          </Text>
+        </TouchableOpacity>
+
+        {/* <Text className="text-[17px] font-geist text-center font-light text-white/40 mt-8 mb-2">
           Select preferable language
         </Text>
         <View className="flex items-center">
@@ -252,7 +262,7 @@ export default function AccountOpeningScreen() {
             </Text>
             <Ionicons name="chevron-down" size={14} color="white" />
           </TouchableOpacity>
-        </View>
+        </View> */}
 
         <TouchableOpacity
           className="flex-row items-start leading-10 w-full mt-9 px-3"
@@ -264,7 +274,7 @@ export default function AccountOpeningScreen() {
           >
             {agreed && <Ionicons name="checkmark" size={14} color="#000" />}
           </View>
-          <Text className="text-center text-[16px] font-geist text-white/60">
+          <Text className="text-center text-[14px] font-geist text-white/60">
             I agree to Same-Charge{" "}
             <Text className="text-[#00ff88] font-light">
               Terms & Conditions

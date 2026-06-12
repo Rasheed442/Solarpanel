@@ -87,7 +87,7 @@ const Setup = () => {
 
   const handleNext = () => {
     if (activeSlide === slides.length - 1) {
-      router.push("/dashboard");
+      router.replace("/dashboard");
     } else {
       showNextSlide();
     }

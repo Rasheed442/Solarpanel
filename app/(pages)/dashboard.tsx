@@ -1,5 +1,16 @@
+import {
+  DashboardMap,
+  type DashboardMapHandle
+} from "@/components/dashboard-map";
+import { PaymentCheckoutModal } from "@/components/payment-checkout-modal";
 import { RentalFormModal } from "@/components/rental-form-modal";
 import { useAuth } from "@/contexts/auth-context";
+import { useRentalSession } from "@/contexts/rental-session-context";
+import {
+  computeMapRegion,
+  DEFAULT_MAP_REGION,
+  type MapRegion
+} from "@/lib/mapbox/map-region";
 import {
   fetchAvailableCabinets,
   initRent,
@@ -8,18 +19,15 @@ import {
   type AvailableCabinet,
   type RentalFormData
 } from "@/lib/rental/unlock-powerbank";
-import { openPaymentCheckout } from "@/lib/rental/open-payment-checkout";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { CameraView, useCameraPermissions } from "expo-camera";
+import { Camera, CameraView } from "expo-camera";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
-  Dimensions,
   Modal,
-  PanResponder,
   Platform,
   ScrollView,
   StyleSheet,
@@ -28,20 +36,6 @@ import {
   View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-let MapView: any = null;
-let Marker: any = null;
-if (Platform.OS !== "web") {
-  try {
-    const Maps = require("react-native-maps");
-    MapView = Maps.default;
-    Marker = Maps.Marker;
-  } catch (e) {
-    console.warn("Failed to load react-native-maps", e);
-  }
-}
-
-const MAP_SIZE = 1200;
 
 const LANGUAGES = [
   "Español",
@@ -63,94 +57,22 @@ interface Station {
   available: number;
   total: number;
   price: string;
-  x: number;
-  y: number;
   lat: number;
   lng: number;
 }
 
-const DEFAULT_MAP_REGION = {
-  latitude: 6.6139,
-  longitude: 3.3582,
-  latitudeDelta: 0.08,
-  longitudeDelta: 0.08
-};
-
-function computeMapRegion(cabinets: AvailableCabinet[]) {
-  if (cabinets.length === 0) return DEFAULT_MAP_REGION;
-
-  const lats = cabinets.map((cabinet) => cabinet.latitude);
-  const lngs = cabinets.map((cabinet) => cabinet.longitude);
-  const minLat = Math.min(...lats);
-  const maxLat = Math.max(...lats);
-  const minLng = Math.min(...lngs);
-  const maxLng = Math.max(...lngs);
-
-  return {
-    latitude: (minLat + maxLat) / 2,
-    longitude: (minLng + maxLng) / 2,
-    latitudeDelta: Math.max((maxLat - minLat) * 1.5, 0.02),
-    longitudeDelta: Math.max((maxLng - minLng) * 1.5, 0.02)
-  };
-}
-
-function latLngToMapPosition(
-  latitude: number,
-  longitude: number,
-  bounds: {
-    minLat: number;
-    maxLat: number;
-    minLng: number;
-    maxLng: number;
-  }
-) {
-  const padding = 120;
-  const latRange = bounds.maxLat - bounds.minLat || 0.01;
-  const lngRange = bounds.maxLng - bounds.minLng || 0.01;
-
-  return {
-    x:
-      padding +
-      ((longitude - bounds.minLng) / lngRange) * (MAP_SIZE - padding * 2),
-    y:
-      padding +
-      ((bounds.maxLat - latitude) / latRange) * (MAP_SIZE - padding * 2)
-  };
-}
-
 function mapCabinetsToStations(cabinets: AvailableCabinet[]): Station[] {
-  if (cabinets.length === 0) return [];
-
-  const lats = cabinets.map((cabinet) => cabinet.latitude);
-  const lngs = cabinets.map((cabinet) => cabinet.longitude);
-  const bounds = {
-    minLat: Math.min(...lats),
-    maxLat: Math.max(...lats),
-    minLng: Math.min(...lngs),
-    maxLng: Math.max(...lngs)
-  };
-
-  return cabinets.map((cabinet) => {
-    const { x, y } = latLngToMapPosition(
-      cabinet.latitude,
-      cabinet.longitude,
-      bounds
-    );
-
-    return {
-      id: cabinet.id,
-      deviceId: cabinet.deviceId,
-      name: cabinet.address.split(",")[0]?.trim() || cabinet.address,
-      distance: `${cabinet.availableCount} available`,
-      available: cabinet.availableCount,
-      total: cabinet.availableCount,
-      price: "Scan to rent",
-      lat: cabinet.latitude,
-      lng: cabinet.longitude,
-      x,
-      y
-    };
-  });
+  return cabinets.map((cabinet) => ({
+    id: cabinet.id,
+    deviceId: cabinet.deviceId,
+    name: cabinet.address.split(",")[0]?.trim() || cabinet.address,
+    distance: `${cabinet.availableCount} available`,
+    available: cabinet.availableCount,
+    total: cabinet.availableCount,
+    price: "Scan to rent",
+    lat: cabinet.latitude,
+    lng: cabinet.longitude
+  }));
 }
 
 const AnimatedTouchableOpacity =
@@ -159,14 +81,14 @@ const AnimatedTouchableOpacity =
 export default function DashboardScreen() {
   const router = useRouter();
   const { openRental } = useLocalSearchParams<{ openRental?: string }>();
-  const mapRef = useRef<any>(null);
+  const mapRef = useRef<DashboardMapHandle>(null);
   const { user, signOut } = useAuth();
-  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const { session, remainingTime, startRentalSession } = useRentalSession();
   const isProcessingScanRef = useRef(false);
 
   // ── State ────────────────────────────────────────────────────────────────
   const [stationsList, setStationsList] = useState<Station[]>([]);
-  const [mapRegion, setMapRegion] = useState(DEFAULT_MAP_REGION);
+  const [mapRegion, setMapRegion] = useState<MapRegion>(DEFAULT_MAP_REGION);
   const [isLoadingStations, setIsLoadingStations] = useState(true);
   const [selectedStation, setSelectedStation] = useState<Station | null>(null);
   const [activeFilter, setActiveFilter] = useState<"all" | "available">("all");
@@ -179,14 +101,18 @@ export default function DashboardScreen() {
   const [scanError, setScanError] = useState<string | null>(null);
   const [isRentalFormOpen, setIsRentalFormOpen] = useState(false);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [paymentCheckoutUrl, setPaymentCheckoutUrl] = useState<string | null>(
+    null
+  );
   const [scannedDeviceId, setScannedDeviceId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [drawerView, setDrawerView] = useState<"main" | "account">("main");
   const [isLanguageOpen, setIsLanguageOpen] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState("English");
-
+  const [pendingRentalData, setPendingRentalData] = useState<RentalFormData | null>(null);
+  const [pendingCabinetData, setPendingCabinetData] = useState<AvailableCabinet | null>(null);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
   // ── Animated values ──────────────────────────────────────────────────────
-  const pan = useRef(new Animated.ValueXY()).current;
   const drawerAnim = useRef(new Animated.Value(-290)).current;
   const backdropAnim = useRef(new Animated.Value(0)).current;
   const cardAnim = useRef(new Animated.Value(300)).current;
@@ -201,10 +127,6 @@ export default function DashboardScreen() {
   const bloomOpacity1 = useRef(new Animated.Value(0.5)).current;
   const bloomScale2 = useRef(new Animated.Value(1)).current;
   const bloomOpacity2 = useRef(new Animated.Value(0.3)).current;
-
-  // Pulsating user dot
-  const pulseScale = useRef(new Animated.Value(1)).current;
-  const pulseOpacity = useRef(new Animated.Value(0.6)).current;
 
   // ── Bloom animation ──────────────────────────────────────────────────────
   useEffect(() => {
@@ -246,76 +168,6 @@ export default function DashboardScreen() {
     makeBloom(bloomScale2, bloomOpacity2, 700).start();
   }, []);
 
-  // ── Pulse animation ──────────────────────────────────────────────────────
-  useEffect(() => {
-    Animated.loop(
-      Animated.parallel([
-        Animated.sequence([
-          Animated.timing(pulseScale, {
-            toValue: 2.2,
-            duration: 2000,
-            useNativeDriver: true
-          }),
-          Animated.timing(pulseScale, {
-            toValue: 1,
-            duration: 0,
-            useNativeDriver: true
-          })
-        ]),
-        Animated.sequence([
-          Animated.timing(pulseOpacity, {
-            toValue: 0,
-            duration: 2000,
-            useNativeDriver: true
-          }),
-          Animated.timing(pulseOpacity, {
-            toValue: 0.6,
-            duration: 0,
-            useNativeDriver: true
-          })
-        ])
-      ])
-    ).start();
-  }, []);
-
-  // ── Center map on mount (web only) ───────────────────────────────────────
-  useEffect(() => {
-    if (Platform.OS === "web") {
-      const { width, height } = Dimensions.get("window");
-      pan.setValue({ x: width / 2 - 600, y: height / 2 - 600 });
-    }
-  }, []);
-
-  // ── Pan responder (web mock map dragging) ────────────────────────────────
-  const panResponder = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: () => {
-        // @ts-ignore
-        pan.setOffset({ x: pan.x._value, y: pan.y._value });
-        pan.setValue({ x: 0, y: 0 });
-      },
-      onPanResponderMove: Animated.event([null, { dx: pan.x, dy: pan.y }], {
-        useNativeDriver: false
-      }),
-      onPanResponderRelease: () => {
-        pan.flattenOffset();
-        // @ts-ignore
-        const cx = pan.x._value;
-        // @ts-ignore
-        const cy = pan.y._value;
-        const { width, height } = Dimensions.get("window");
-        Animated.spring(pan, {
-          toValue: {
-            x: Math.min(0, Math.max(-(MAP_SIZE - width), cx)),
-            y: Math.min(0, Math.max(-(MAP_SIZE - height), cy))
-          },
-          useNativeDriver: false
-        }).start();
-      }
-    })
-  ).current;
-
   // ── Toast ────────────────────────────────────────────────────────────────
   const showToast = (message: string) => {
     setToastMessage(message);
@@ -342,7 +194,7 @@ export default function DashboardScreen() {
       const region = computeMapRegion(cabinets);
       setStationsList(stations);
       setMapRegion(region);
-      mapRef.current?.animateToRegion(region, 600);
+      mapRef.current?.flyToRegion(region);
     } catch (error) {
       showToast(
         error instanceof Error
@@ -367,15 +219,7 @@ export default function DashboardScreen() {
 
   // ── GPS recenter ─────────────────────────────────────────────────────────
   const handleGPSRecenter = () => {
-    if (Platform.OS === "web") {
-      const { width, height } = Dimensions.get("window");
-      Animated.spring(pan, {
-        toValue: { x: width / 2 - 600, y: height / 2 - 600 },
-        useNativeDriver: false
-      }).start();
-    } else {
-      mapRef.current?.animateToRegion(mapRegion, 1000);
-    }
+    mapRef.current?.flyToRegion(mapRegion);
     showToast("Centered map on stations");
   };
 
@@ -521,12 +365,10 @@ export default function DashboardScreen() {
 
   const handleOpenScanner = async () => {
     if (Platform.OS !== "web") {
-      if (!cameraPermission?.granted) {
-        const result = await requestCameraPermission();
-        if (!result.granted) {
-          showToast("Camera permission is required to scan station QR codes.");
-          return;
-        }
+      const { status } = await Camera.requestCameraPermissionsAsync();
+      if (status !== "granted") {
+        showToast("Camera permission is required to scan station QR codes.");
+        return;
       }
     }
 
@@ -614,12 +456,71 @@ export default function DashboardScreen() {
     setIsRentalFormOpen(false);
     setScannedDeviceId(null);
     setIsProcessingPayment(false);
+    setPaymentCheckoutUrl(null);
+    setPendingRentalData(null);
+    setPendingCabinetData(null);
+  };
+
+  const closePaymentCheckout = () => {
+    setPaymentCheckoutUrl(null);
+  };
+
+  const handlePaymentCheckoutComplete = async () => {
+    setPaymentCheckoutUrl(null);
+    
+    if (pendingRentalData && pendingCabinetData) {
+      try {
+        // Start the rental session
+        await startRentalSession({
+          deviceId: pendingRentalData.deviceId,
+          locationId: pendingCabinetData.id,
+          locationName: pendingCabinetData.address,
+          durationHours: pendingRentalData.duration.hours,
+          pricePaid: pendingRentalData.duration.priceNgn,
+        });
+        
+        showToast("Payment successful! Rental session started.");
+        closeRentalFlow();
+        
+        // Navigate to rental session screen
+        router.push('/(pages)/rental-session');
+      } catch (error) {
+        console.error('Failed to start rental session:', error);
+        showToast("Payment successful but could not start rental session.");
+        closeRentalFlow();
+      }
+    } else {
+      showToast(
+        "Payment submitted. Your power bank will release once payment is confirmed."
+      );
+      closeRentalFlow();
+    }
   };
 
   const handleRentalFormContinue = async (formData: RentalFormData) => {
     if (!user?.token) {
       showToast("Please sign in to continue with payment.");
       return;
+    }
+
+    // Store rental data for use after payment completion
+    setPendingRentalData(formData);
+    
+    // Find the cabinet data for this device
+    const cabinet = stationsList.find(s => s.deviceId === formData.deviceId);
+    if (cabinet) {
+      setPendingCabinetData({
+        id: cabinet.id,
+        deviceId: cabinet.deviceId,
+        barcode: null,
+        address: cabinet.name,
+        latitude: cabinet.lat,
+        longitude: cabinet.lng,
+        operationMode: '',
+        availableCount: cabinet.available,
+        managerName: '',
+        managerPhone: '',
+      });
     }
 
     setIsProcessingPayment(true);
@@ -635,13 +536,11 @@ export default function DashboardScreen() {
 
       setIsRentalFormOpen(false);
       setIsProcessingPayment(false);
-
-      await openPaymentCheckout(rentResult.authorization_url);
+      setPaymentCheckoutUrl(rentResult.authorization_url);
 
       showToast(
         `Payment started. Reference: ${rentResult.reference}. Complete checkout to release your power bank.`
       );
-      closeRentalFlow();
     } catch (error) {
       setIsProcessingPayment(false);
       const message =
@@ -652,10 +551,18 @@ export default function DashboardScreen() {
     }
   };
 
-  const handleLogout = async () => {
+  const handleLogout = () => {
     closeDrawer();
+    setShowLogoutModal(true);
+  };
+
+  const confirmLogout = async () => {
+    setShowLogoutModal(false);
     await signOut();
-    router.replace("/accountopening");
+    showToast("You have been logged out");
+    setTimeout(() => {
+      router.replace("/dashboard");
+    }, 1500);
   };
 
   // Dev-only placeholder: faked a successful scan without a camera or backend.
@@ -667,243 +574,90 @@ export default function DashboardScreen() {
     activeFilter === "available" ? s.available > 0 : true
   );
 
-  // ── Map renderer ─────────────────────────────────────────────────────────
-  const renderMap = () => {
-    if (Platform.OS === "web" || !MapView) {
-      return (
-        <Animated.View
-          style={[
-            styles.mapContainer,
-            { transform: pan.getTranslateTransform() }
-          ]}
-          {...panResponder.panHandlers}
-        >
-          <View style={styles.mapBase} />
-          {/* Parks */}
-          <View
-            style={[
-              styles.park,
-              { left: 80, top: 120, width: 280, height: 200 }
-            ]}
-          />
-          <View
-            style={[
-              styles.park,
-              { left: 450, top: 580, width: 180, height: 100 }
-            ]}
-          />
-          <View
-            style={[
-              styles.park,
-              { left: 100, top: 850, width: 250, height: 250 }
-            ]}
-          />
-          {/* Water */}
-          <View
-            style={[
-              styles.water,
-              { left: 800, top: 600, width: 350, height: 180 }
-            ]}
-          />
-          <View
-            style={[styles.water, { left: 0, top: 0, width: 1200, height: 60 }]}
-          />
-          {/* Buildings */}
-          <View
-            style={[
-              styles.building,
-              { left: 450, top: 100, width: 200, height: 120 }
-            ]}
-          />
-          <View
-            style={[
-              styles.building,
-              { left: 700, top: 120, width: 250, height: 200 }
-            ]}
-          />
-          <View
-            style={[
-              styles.building,
-              { left: 80, top: 400, width: 280, height: 120 }
-            ]}
-          />
-          <View
-            style={[
-              styles.building,
-              { left: 80, top: 600, width: 280, height: 200 }
-            ]}
-          />
-          <View
-            style={[
-              styles.building,
-              { left: 700, top: 380, width: 200, height: 180 }
-            ]}
-          />
-          {/* Roads */}
-          <View
-            style={[
-              styles.road,
-              { left: 0, top: 280, width: 1200, height: 40 }
-            ]}
-          />
-          <View
-            style={[
-              styles.road,
-              { left: 0, top: 520, width: 1200, height: 44 }
-            ]}
-          />
-          <View
-            style={[
-              styles.road,
-              { left: 0, top: 800, width: 1200, height: 40 }
-            ]}
-          />
-          <View
-            style={[
-              styles.road,
-              { left: 380, top: 60, width: 44, height: 1140 }
-            ]}
-          />
-          <View
-            style={[
-              styles.road,
-              { left: 650, top: 60, width: 40, height: 1140 }
-            ]}
-          />
-          <View
-            style={[
-              styles.road,
-              { left: 950, top: 60, width: 36, height: 1140 }
-            ]}
-          />
-          {/* Road names */}
-          <Text style={[styles.roadName, { left: 150, top: 292 }]}>
-            Jiaomin Ln
-          </Text>
-          <Text style={[styles.roadName, { left: 450, top: 532 }]}>
-            Qianmen E St
-          </Text>
-          <Text style={[styles.roadName, { left: 750, top: 812 }]}>
-            W Damochang St
-          </Text>
-          <Text
-            style={[
-              styles.roadName,
-              { left: 390, top: 650, transform: [{ rotate: "90deg" }] }
-            ]}
-          >
-            Guangchang East Side Rd
-          </Text>
-          <Text
-            style={[
-              styles.roadName,
-              { left: 660, top: 400, transform: [{ rotate: "90deg" }] }
-            ]}
-          >
-            Qianmen E Rd
-          </Text>
-          {/* Landmarks */}
-          <Text style={[styles.landmarkLabel, { left: 480, top: 120 }]}>
-            Xindalu
-          </Text>
-          <Text style={[styles.landmarkLabel, { left: 710, top: 140 }]}>
-            Tian'an Kaifulai Shopping Center
-          </Text>
-          <Text style={[styles.landmarkLabel, { left: 710, top: 390 }]}>
-            Quanjude Restaurant
-          </Text>
-          <Text style={[styles.landmarkLabel, { left: 150, top: 650 }]}>
-            Zhengyang Bridge
-          </Text>
-          <Text style={[styles.landmarkLabel, { left: 150, top: 900 }]}>
-            Miniso Beijing
-          </Text>
-          {/* User dot */}
-          <View style={styles.userLocationContainer}>
-            <Animated.View
-              style={[
-                styles.userPulse,
-                { transform: [{ scale: pulseScale }], opacity: pulseOpacity }
-              ]}
-            />
-            <View style={styles.userDot} />
-          </View>
-          {/* Station markers */}
-          {filteredStations.map((station) => (
-            <TouchableOpacity
-              key={station.id}
-              style={[
-                styles.stationMarker,
-                {
-                  left: station.x - 22,
-                  top: station.y - 22,
-                  backgroundColor: station.available > 0 ? "#00ff88" : "#ff4d4d"
-                }
-              ]}
-              activeOpacity={0.8}
-              onPress={() => showStationCard(station)}
-            >
-              <MaterialCommunityIcons name="qrcode" size={20} color={station.available > 0 ? "#000000" : "#ffffff"} />
-            </TouchableOpacity>
-          ))}
-        </Animated.View>
-      );
+  const handleMapStationPress = (mapStation: {
+    id: string;
+  }) => {
+    const station = stationsList.find((item) => item.id === mapStation.id);
+    if (station) {
+      showStationCard(station);
     }
+  };
 
-    return (
-      <MapView
-        ref={mapRef}
-        style={StyleSheet.absoluteFillObject}
-        initialRegion={mapRegion}
-        showsUserLocation={false}
-      >
-        <Marker
-          coordinate={{
-            latitude: mapRegion.latitude,
-            longitude: mapRegion.longitude
-          }}
-          anchor={{ x: 0.5, y: 0.5 }}
-        >
-          <View style={styles.userLocationMarkerContainer}>
-            <Animated.View
-              style={[
-                styles.userPulse,
-                { transform: [{ scale: pulseScale }], opacity: pulseOpacity }
-              ]}
-            />
-            <View style={styles.userDot} />
-          </View>
-        </Marker>
-        {filteredStations.map((station) => (
-          <Marker
-            key={station.id}
-            coordinate={{ latitude: station.lat, longitude: station.lng }}
-            onPress={() => showStationCard(station)}
-            anchor={{ x: 0.5, y: 0.5 }}
-          >
-            <View
-              style={[
-                styles.stationMarkerPin,
-                {
-                  backgroundColor: station.available > 0 ? "#00ff88" : "#ff4d4d"
-                }
-              ]}
-            >
-              <MaterialCommunityIcons name="qrcode" size={16} color={station.available > 0 ? "#000000" : "#ffffff"} />
-            </View>
-          </Marker>
-        ))}
-      </MapView>
-    );
+  const formatTime = (seconds: number): string => {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+
+    if (hours > 0) {
+      return `${hours}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+    return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  const getStatusColor = (status: string): string => {
+    switch (status) {
+      case 'active':
+        return '#00ff88';
+      case 'expiring_soon':
+        return '#ffaa00';
+      case 'expired':
+        return '#ff4444';
+      default:
+        return '#00ff88';
+    }
+  };
+
+  const getStatusText = (status: string): string => {
+    switch (status) {
+      case 'active':
+        return 'Active';
+      case 'expiring_soon':
+        return 'Expiring Soon';
+      case 'expired':
+        return 'Expired';
+      default:
+        return 'Active';
+    }
   };
 
   // ── Render ───────────────────────────────────────────────────────────────
   return (
     <View style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
-      <StatusBar style="dark" />
+      <StatusBar style="light" translucent backgroundColor="transparent" />
 
-      {renderMap()}
+      {/* Rental Session Banner */}
+      {session && (
+        <View style={{ position: 'absolute', top: 60, left: 16, right: 16, zIndex: 1 }}>
+   <TouchableOpacity
+          style={styles.rentalBanner}
+          onPress={() => router.push('/(pages)/rental-session')}
+          activeOpacity={0.8}
+        >
+          <View style={styles.rentalBannerContent}>
+            <View style={styles.rentalBannerLeft}>
+              <View style={[styles.rentalStatusDot, { backgroundColor: getStatusColor(session.status) }]} />
+              <View>
+                <Text style={styles.rentalStatusText}>{getStatusText(session.status)}</Text>
+                <Text style={styles.rentalLocationText}>{session.locationName}</Text>
+              </View>
+            </View>
+            <View style={styles.rentalBannerRight}>
+              <Text style={styles.rentalTimeText}>{formatTime(remainingTime)}</Text>
+              <Ionicons name="chevron-forward" size={20} color="#00ff88" />
+            </View>
+          </View>
+        </TouchableOpacity>
+        </View>
+     
+      )}
+
+      <DashboardMap
+        ref={mapRef}
+        stations={filteredStations}
+        mapRegion={mapRegion}
+        onStationPress={handleMapStationPress}
+      />
 
       {isLoadingStations ? (
         <View style={styles.stationsLoadingOverlay} pointerEvents="none">
@@ -1244,7 +998,11 @@ export default function DashboardScreen() {
                         activeOpacity={0.6}
                         onPress={() => {
                           closeDrawer();
-                          setTimeout(() => router.push("/accountopening"), 300);
+                          if (item.label === "Rent History") {
+                            setTimeout(() => router.push("/rental-history"), 300);
+                          } else {
+                            setTimeout(() => router.push("/accountopening"), 300);
+                          }
                         }}
                       >
                         <View style={styles.drawerItemLeft}>
@@ -1515,12 +1273,55 @@ export default function DashboardScreen() {
           <Text style={styles.paymentLoadingText}>Starting payment...</Text>
         </View>
       ) : null}
+
+      <PaymentCheckoutModal
+        visible={Boolean(paymentCheckoutUrl)}
+        url={paymentCheckoutUrl ?? ""}
+        onClose={closePaymentCheckout}
+        onComplete={handlePaymentCheckoutComplete}
+      />
+
+      {/* Logout Confirmation Modal */}
+      <Modal
+        visible={showLogoutModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowLogoutModal(false)}
+      >
+        <View style={styles.logoutModalOverlay}>
+          <View style={styles.logoutModalContent}>
+            <View style={styles.logoutModalIcon}>
+              <Ionicons name="log-out-outline" size={32} color="#ff4444" />
+            </View>
+            <Text style={styles.logoutModalTitle}>Log Out</Text>
+            <Text style={styles.logoutModalMessage}>
+              Are you sure you want to log out?
+            </Text>
+            <View style={styles.logoutModalButtons}>
+              <TouchableOpacity
+                style={styles.logoutModalCancelButton}
+                onPress={() => setShowLogoutModal(false)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.logoutModalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.logoutModalConfirmButton}
+                onPress={confirmLogout}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.logoutModalConfirmText}>Log Out</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#050505" },
+  container: { flex: 1, backgroundColor: "transparent" },
   stationsLoadingOverlay: {
     ...StyleSheet.absoluteFillObject,
     alignItems: "center",
@@ -1543,104 +1344,6 @@ const styles = StyleSheet.create({
   },
   logoutText: {
     color: "#ff6b6b"
-  },
-  mapContainer: { width: MAP_SIZE, height: MAP_SIZE, position: "absolute" },
-  mapBase: { ...StyleSheet.absoluteFillObject, backgroundColor: "#090d16" },
-  park: { position: "absolute", backgroundColor: "#0d251d", borderRadius: 12 },
-  water: { position: "absolute", backgroundColor: "#0d2d44", borderRadius: 8 },
-  building: {
-    position: "absolute",
-    backgroundColor: "#131b2c",
-    borderWidth: 1,
-    borderColor: "#1b2336",
-    borderRadius: 6
-  },
-  road: {
-    position: "absolute",
-    backgroundColor: "#1b2336",
-    borderColor: "#25304a",
-    borderWidth: 1
-  },
-  roadName: {
-    position: "absolute",
-    fontSize: 9,
-    fontFamily: "Geist Medium",
-    color: "#5c6f84",
-    textTransform: "uppercase"
-  },
-  landmarkLabel: {
-    position: "absolute",
-    fontSize: 10,
-    fontFamily: "Geist-Bold",
-    fontWeight: "bold",
-    color: "#8e9cb2",
-    textAlign: "center",
-    maxWidth: 120
-  },
-  userLocationContainer: {
-    position: "absolute",
-    left: 600,
-    top: 600,
-    width: 40,
-    height: 40,
-    transform: [{ translateX: -20 }, { translateY: -20 }],
-    alignItems: "center",
-    justifyContent: "center"
-  },
-  userLocationMarkerContainer: {
-    width: 40,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center"
-  },
-  userPulse: {
-    position: "absolute",
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "rgba(0, 255, 136, 0.3)"
-  },
-  userDot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: "#00ff88",
-    borderWidth: 2,
-    borderColor: "#050505",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 2
-  },
-  stationMarker: {
-    position: "absolute",
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 3,
-    borderColor: "#050505",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.22,
-    shadowRadius: 4,
-    elevation: 4
-  },
-  stationMarkerPin: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 3,
-    borderColor: "#050505",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.22,
-    shadowRadius: 4,
-    elevation: 4
   },
   controlsOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 10 },
   menuBtn: {
@@ -1849,7 +1552,8 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.15,
     shadowRadius: 10,
     elevation: 8,
-    overflow: "hidden"
+    overflow: "hidden",
+    zIndex:10
   },
   drawerClip: { flex: 1, overflow: "hidden" },
   drawerPanelRow: { flex: 1, flexDirection: "row", width: 580 },
@@ -2153,5 +1857,136 @@ const styles = StyleSheet.create({
     fontFamily: "Geist",
     textAlign: "center",
     lineHeight: 20
+  },
+  rentalBanner: {
+    backgroundColor: "rgba(0, 255, 136, 0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(0, 255, 136, 0.2)",
+    marginHorizontal: 16,
+    marginTop: 60,
+    marginBottom: 8,
+    borderRadius: 12,
+    overflow: "hidden",
+    shadowColor: "#00ff88",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3
+  },
+  rentalBannerContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 12
+  },
+  rentalBannerLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1
+  },
+  rentalStatusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 12
+  },
+  rentalStatusText: {
+    color: "#ffffff",
+    fontSize: 14,
+    fontFamily: "Geist Bold",
+    fontWeight: "700",
+    marginBottom: 2
+  },
+  rentalLocationText: {
+    color: "rgba(255, 255, 255, 0.6)",
+    fontSize: 12,
+    fontFamily: "Geist"
+  },
+  rentalBannerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8
+  },
+  rentalTimeText: {
+    color: "#00ff88",
+    fontSize: 20,
+    fontFamily: "Geist Bold",
+    fontWeight: "700",
+    letterSpacing: 1
+  },
+  logoutModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 24
+  },
+  logoutModalContent: {
+    backgroundColor: "#0a0a0a",
+    borderRadius: 20,
+    padding: 24,
+    width: "100%",
+    maxWidth: 340,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.1)"
+  },
+  logoutModalIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: "rgba(255, 68, 68, 0.1)",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 16,
+    alignSelf: "center"
+  },
+  logoutModalTitle: {
+    color: "#ffffff",
+    fontSize: 22,
+    fontFamily: "Geist Bold",
+    fontWeight: "700",
+    textAlign: "center",
+    marginBottom: 12
+  },
+  logoutModalMessage: {
+    color: "rgba(255, 255, 255, 0.6)",
+    fontSize: 15,
+    fontFamily: "Geist",
+    textAlign: "center",
+    lineHeight: 22,
+    marginBottom: 24
+  },
+  logoutModalButtons: {
+    flexDirection: "row",
+    gap: 12
+  },
+  logoutModalCancelButton: {
+    flex: 1,
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.1)"
+  },
+  logoutModalCancelText: {
+    color: "#ffffff",
+    fontSize: 15,
+    fontFamily: "Geist Medium",
+    fontWeight: "500"
+  },
+  logoutModalConfirmButton: {
+    flex: 1,
+    backgroundColor: "#ff4444",
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: "center"
+  },
+  logoutModalConfirmText: {
+    color: "#ffffff",
+    fontSize: 15,
+    fontFamily: "Geist Bold",
+    fontWeight: "700"
   }
 });
