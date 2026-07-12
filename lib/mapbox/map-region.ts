@@ -1,5 +1,3 @@
-import type { AvailableCabinet } from "@/lib/rental/unlock-powerbank";
-
 export interface MapRegion {
   latitude: number;
   longitude: number;
@@ -14,7 +12,12 @@ export const DEFAULT_MAP_REGION: MapRegion = {
   longitudeDelta: 0.08
 };
 
-export function computeMapRegion(cabinets: AvailableCabinet[]): MapRegion {
+export interface CabinetCoordinates {
+  latitude: number;
+  longitude: number;
+}
+
+export function computeMapRegion(cabinets: CabinetCoordinates[]): MapRegion {
   if (cabinets.length === 0) return DEFAULT_MAP_REGION;
 
   const lats = cabinets.map((cabinet) => cabinet.latitude);

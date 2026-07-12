@@ -2,10 +2,15 @@ import {
   DashboardMap,
   type DashboardMapHandle
 } from "@/components/dashboard-map";
+import { ManagerStreetDashboard } from "@/components/manager-street-dashboard";
 import { PaymentCheckoutModal } from "@/components/payment-checkout-modal";
 import { RentalFormModal } from "@/components/rental-form-modal";
 import { useAuth } from "@/contexts/auth-context";
 import { useRentalSession } from "@/contexts/rental-session-context";
+import {
+  fetchManagerStreetCabinets,
+  type ManagerStreetCabinet
+} from "@/lib/manager-street/api";
 import {
   computeMapRegion,
   DEFAULT_MAP_REGION,
@@ -70,6 +75,22 @@ function mapCabinetsToStations(cabinets: AvailableCabinet[]): Station[] {
     available: cabinet.availableCount,
     total: cabinet.availableCount,
     price: "Scan to rent",
+    lat: cabinet.latitude,
+    lng: cabinet.longitude
+  }));
+}
+
+function mapManagerStreetCabinetsToStations(
+  cabinets: ManagerStreetCabinet[]
+): Station[] {
+  return cabinets.map((cabinet) => ({
+    id: cabinet.id,
+    deviceId: cabinet.deviceId,
+    name: cabinet.address.split(",")[0]?.trim() || cabinet.address,
+    distance: `${cabinet.powerbanks.filter((pb) => pb.status === "available").length} available`,
+    available: cabinet.powerbanks.filter((pb) => pb.status === "available").length,
+    total: cabinet.powerbanks.length,
+    price: cabinet.pricing.length > 0 ? `₦${cabinet.pricing[0].price}/${cabinet.pricing[0].hours}h` : "Scan to rent",
     lat: cabinet.latitude,
     lng: cabinet.longitude
   }));
@@ -189,12 +210,30 @@ export default function DashboardScreen() {
   const loadAvailableStations = async () => {
     setIsLoadingStations(true);
     try {
-      const cabinets = await fetchAvailableCabinets();
-      const stations = mapCabinetsToStations(cabinets);
-      const region = computeMapRegion(cabinets);
-      setStationsList(stations);
-      setMapRegion(region);
-      mapRef.current?.flyToRegion(region);
+      if (user?.role === "manager-street") {
+        const cabinets = await fetchManagerStreetCabinets(user);
+        const stations = mapManagerStreetCabinetsToStations(cabinets);
+        const region = computeMapRegion(
+          cabinets.map((c) => ({
+            id: c.id,
+            deviceId: c.deviceId,
+            address: c.address,
+            latitude: c.latitude,
+            longitude: c.longitude,
+            availableCount: c.powerbanks.filter((pb) => pb.status === "available").length
+          }))
+        );
+        setStationsList(stations);
+        setMapRegion(region);
+        mapRef.current?.flyToRegion(region);
+      } else {
+        const cabinets = await fetchAvailableCabinets();
+        const stations = mapCabinetsToStations(cabinets);
+        const region = computeMapRegion(cabinets);
+        setStationsList(stations);
+        setMapRegion(region);
+        mapRef.current?.flyToRegion(region);
+      }
     } catch (error) {
       showToast(
         error instanceof Error
@@ -652,23 +691,25 @@ export default function DashboardScreen() {
      
       )}
 
-      <DashboardMap
-        ref={mapRef}
-        stations={filteredStations}
-        mapRegion={mapRegion}
-        onStationPress={handleMapStationPress}
-      />
+      {user?.role !== "manager-street" ? (
+        <>
+          <DashboardMap
+            ref={mapRef}
+            stations={filteredStations}
+            mapRegion={mapRegion}
+            onStationPress={handleMapStationPress}
+          />
 
-      {isLoadingStations ? (
-        <View style={styles.stationsLoadingOverlay} pointerEvents="none">
-          <ActivityIndicator size="large" color="#00ff88" />
-        </View>
-      ) : null}
+          {isLoadingStations ? (
+            <View style={styles.stationsLoadingOverlay} pointerEvents="none">
+              <ActivityIndicator size="large" color="#00ff88" />
+            </View>
+          ) : null}
 
-      {/* ── Floating controls ── */}
-      <View style={styles.controlsOverlay} pointerEvents="box-none">
-        {!isDrawerOpen && (
-          <TouchableOpacity style={styles.menuBtn} onPress={openDrawer}>
+          {/* ── Floating controls ── */}
+          <View style={styles.controlsOverlay} pointerEvents="box-none">
+            {!isDrawerOpen && (
+              <TouchableOpacity style={styles.menuBtn} onPress={openDrawer}>
             <Ionicons name="menu" size={24} color="#00ff88" />
           </TouchableOpacity>
         )}
@@ -818,6 +859,10 @@ export default function DashboardScreen() {
           </>
         )}
       </View>
+      </>
+      ) : (
+        <ManagerStreetDashboard />
+      )}
 
       {/* ── Side drawer ── */}
       {isDrawerOpen && (
@@ -931,16 +976,19 @@ export default function DashboardScreen() {
                     <TouchableOpacity
                       style={styles.drawerItem}
                       activeOpacity={0.6}
-                      onPress={handleLogout}
+                      onPress={user ? handleLogout : () => router.push("/signin-email")}
                     >
                       <View style={styles.drawerItemLeft}>
                         <Ionicons
-                          name="log-out-outline"
+                          name={user ? "log-out-outline" : "log-in-outline"}
                           size={22}
-                          color="#ff6b6b"
+                          color={user ? "#ff6b6b" : "#00ff88"}
                         />
-                        <Text style={[styles.drawerItemText, styles.logoutText]}>
-                          Logout
+                        <Text style={[
+                          styles.drawerItemText,
+                          user ? styles.logoutText : styles.loginText
+                        ]}>
+                          {user ? "Logout" : "Login"}
                         </Text>
                       </View>
                     </TouchableOpacity>
@@ -1320,6 +1368,8 @@ export default function DashboardScreen() {
   );
 }
 
+
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "transparent" },
   stationsLoadingOverlay: {
@@ -1344,6 +1394,9 @@ const styles = StyleSheet.create({
   },
   logoutText: {
     color: "#ff6b6b"
+  },
+  loginText: {
+    color: "#00ff88"
   },
   controlsOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 10 },
   menuBtn: {
